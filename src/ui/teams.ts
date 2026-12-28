@@ -10,6 +10,6 @@ interface TeamInfo {
 
 export const TEAM_INFO: Readonly<Record<Team, TeamInfo>> = {
   backend: { label: 'Backend', role: 'Backendci', color: '#6fb7ff' },
-  frontend: { label: 'Frontend', role: 'Frontendci', color: '#ff9fd2' },
+  frontend: { label: 'Frontend', role: 'Frontendci', color: '#b9a2ff' },
   mobile: { label: 'Mobile', role: 'Mobilci', color: '#c3dc6a' },
 };

@@ -183,7 +183,7 @@ function coffeeCounter(ctx: Ctx): void {
   box(ctx, x + 11, y - 1.6, 2, 1.2, 0.3, '#d9dfec');
   box(ctx, x + 10.9, y + 1.5, 2.3, 2.2, 0.4, '#f8f4ea');
   // Mugs and a jar of beans
-  for (const [dx, c] of [[1.6, '#6fb7ff'], [4.3, '#ff9fd2'], [18.2, '#c3dc6a']] as const) {
+  for (const [dx, c] of [[1.6, '#6fb7ff'], [4.3, '#b9a2ff'], [18.2, '#c3dc6a']] as const) {
     box(ctx, x + dx, y + 1.5, 2.1, 2.4, 0.4, c);
     box(ctx, x + dx + 1.8, y + 2, 0.9, 1.2, 0.4, c);
   }
