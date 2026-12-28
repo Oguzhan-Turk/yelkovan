@@ -1,58 +1,50 @@
-import { ACTIONS, TEAMS, type Team } from '../engine';
-import { ACTION_INFO, actionIcon } from './actions';
+import type { Team } from '../engine';
+import { BADGES } from '../meta/badges';
+import type { Challenge } from '../meta/challenge';
+import { currentStreak } from '../meta/daily';
+import type { Profile } from '../meta/profile';
+import { titleById } from '../meta/titles';
 import { h, ignoreOngoingPress } from './dom';
-import { formatScore } from './format';
-import { drawPortrait } from './scene/character';
+import { clockDative, formatScore, rivalName } from './format';
+import { bigButton, howToPlay, portrait, rolePicker } from './parts';
 import { TEAM_INFO } from './teams';
 
+export interface StartActions {
+  readonly onDaily: (role: Team) => void;
+  readonly onFree: (role: Team) => void;
+}
+
+/** Home screen. `notice` explains why someone who followed a link landed here. */
 export function showStart(
   root: HTMLElement,
-  { best, role }: { best: number; role: Team },
-  onStart: (role: Team) => void,
+  { profile, today, notice }: { profile: Profile; today: number; notice: string },
+  { onDaily, onFree }: StartActions,
 ): void {
-  let chosen = role;
+  let role = profile.role;
   const listeners = new AbortController();
   ignoreOngoingPress(listeners.signal);
-
-  const roles = TEAMS.map((team) => {
-    const { role: name, color } = TEAM_INFO[team];
-    const input = h('input', { type: 'radio', name: 'role', value: team, class: 'visually-hidden' });
-    input.checked = team === role;
-    input.addEventListener('change', () => (chosen = team));
-    const portrait = h('canvas', { class: 'role__portrait', 'aria-hidden': 'true' });
-    drawPortrait(portrait, color, 88);
-    return h('label', { class: 'role', style: `--team: ${color}` }, input, portrait, h('span', { class: 'role__name' }, name));
-  });
-
-  const start = h('button', { type: 'submit', class: 'btn btn--primary' }, 'Nöbeti devral');
-  const form = h(
-    'form',
-    { class: 'start__form' },
-    h(
-      'fieldset',
-      { class: 'roles' },
-      h('legend', {}, 'Hangi ekiptensin?'),
-      h('div', { class: 'roles__row' }, ...roles),
-      h('p', { class: 'roles__note' }, 'Kendi ekibinin ipuçları bütün gece vurgulu görünür.'),
-    ),
-    h(
-      'div',
-      { class: 'start__cta' },
-      start,
-      h('p', { class: 'start__note' }, best > 0 ? `En iyi skor: ${formatScore(best)}` : 'Bir nöbet 4 dakika sürer.'),
-    ),
-  );
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
+  const leave = (action: (role: Team) => void) => () => {
     listeners.abort();
-    onStart(chosen);
-  });
+    action(role);
+  };
+
+  const played = profile.daily?.day === today ? profile.daily : null;
+  const daily = bigButton(
+    'btn--primary',
+    `Günün Nöbeti #${today}`,
+    played ? `Resmi skorun ${formatScore(played.score)}. Artık antrenman.` : 'Herkes aynı gecede. İlk deneme resmi.',
+  );
+  const free = h('button', { type: 'button', class: 'btn' }, 'Serbest nöbet');
+  daily.addEventListener('click', leave(onDaily));
+  free.addEventListener('click', leave(onFree));
+  const streak = currentStreak(profile.daily, today);
 
   const rules = [
-    'Alarm çalan istasyona koş, metni oku, doğru aksiyonu seç.',
     "Yanlış ya da cevapsız alarm uptime'ı düşürür. %99.000'un altında nöbet biter.",
     'Yoruldukça yavaşlarsın. Kahve makinesinin önünde dur, kendine gel.',
   ];
+  // Newcomers need it, and wide screens have the room.
+  const showHelp = profile.runs === 0 || matchMedia('(min-width: 860px)').matches;
 
   root.replaceChildren(
     h(
@@ -63,29 +55,101 @@ export function showStart(
         { class: 'start__intro' },
         h('h1', {}, 'Nöbetçi'),
         h('p', { class: 'start__tagline' }, 'Ofis senin. Herkes uyuyor, alarmlar hariç.'),
+        ...(notice ? [h('p', { class: 'notice', role: 'status' }, notice)] : []),
       ),
-      form,
+      rolePicker(role, profile.records, (chosen) => (role = chosen)),
       h(
-        'section',
-        { class: 'help', 'aria-label': 'Nasıl oynanır' },
-        h('ol', { class: 'rules' }, ...rules.map((r) => h('li', {}, r))),
+        'div',
+        { class: 'start__cta' },
+        ...(streak > 0
+          ? [h('p', { class: 'streak' }, `${streak} günlük seri${played ? '' : '. Bugün de oynarsan sürer.'}`)]
+          : []),
+        daily,
+        free,
+      ),
+      h(
+        'div',
+        { class: 'help' },
         h(
-          'dl',
-          { class: 'guide' },
-          ...ACTIONS.map((action, i) =>
-            h(
-              'div',
-              { class: 'guide__row' },
-              actionIcon(action),
-              h('dt', {}, ACTION_INFO[action].label),
-              h('dd', {}, ACTION_INFO[action].hint),
-              h('kbd', { class: 'key keys-only', 'aria-hidden': 'true' }, String(i + 1)),
-            ),
+          'details',
+          { class: 'fold', open: showHelp },
+          h('summary', {}, 'Nasıl oynanır?'),
+          howToPlay(),
+          h('ul', { class: 'rules' }, ...rules.map((r) => h('li', {}, r))),
+          h('p', { class: 'start__note keys-only' }, 'WASD ya da ok tuşlarıyla yürü, 1–4 ile aksiyon seç. Odaya tıklayarak da yürüyebilirsin.'),
+          h('p', { class: 'start__note touch-only' }, 'Gitmek istediğin yere ya da istasyona dokun.'),
+        ),
+        h(
+          'details',
+          { class: 'fold' },
+          h('summary', {}, 'Rozetler ', h('span', { class: 'num' }, `${profile.badges.length}/${BADGES.length}`)),
+          h(
+            'ul',
+            { class: 'badges' },
+            ...BADGES.map(({ id, name, hint }) => {
+              const owned = profile.badges.includes(id);
+              return h(
+                'li',
+                { class: owned ? 'badge is-owned' : 'badge' },
+                h('strong', {}, name),
+                h('span', {}, owned ? 'Kazanıldı' : hint),
+              );
+            }),
           ),
         ),
-        h('p', { class: 'start__note keys-only' }, 'WASD ya da ok tuşlarıyla yürü, 1–4 ile aksiyon seç. Odaya tıklayarak da yürüyebilirsin.'),
-        h('p', { class: 'start__note touch-only' }, 'Gitmek istediğin yere ya da istasyona dokun.'),
       ),
+    ),
+  );
+}
+
+/** What someone sees after opening a friend's challenge link. */
+export function showWelcome(
+  root: HTMLElement,
+  { rival, profile, today }: { rival: Challenge; profile: Profile; today: number },
+  { onAccept, onHome }: { onAccept: (role: Team) => void; onHome: () => void },
+): void {
+  let role = profile.role;
+  const { role: rivalRole, color } = TEAM_INFO[rival.role];
+  const name = rivalName(rival.name);
+  const isDaily = rival.day === today && (profile.daily === null || profile.daily.day < today);
+
+  const accept = bigButton(
+    'btn--primary',
+    'Kapış',
+    isDaily ? `Günün Nöbeti #${today}: bu deneme resmi sayılır.` : 'Aynı gece, aynı alarmlar.',
+  );
+  accept.addEventListener('click', () => onAccept(role));
+  const home = h('button', { type: 'button', class: 'btn btn--quiet' }, 'Ana ekrana git');
+  home.addEventListener('click', onHome);
+
+  root.replaceChildren(
+    h(
+      'main',
+      { class: 'screen welcome' },
+      h(
+        'header',
+        { class: 'rival-card', style: `--team: ${color}` },
+        portrait(rival.role, 'rival-card__portrait', 112),
+        h(
+          'div',
+          {},
+          h('h1', {}, `${name} sana meydan okudu`),
+          h(
+            'p',
+            {},
+            `${name} (${rivalRole}) ${clockDative(rival.clockMinutes)} kadar dayandı, `,
+            h('strong', { class: 'num' }, `${formatScore(rival.score)} puan`),
+            '. Aynı nöbet, sıra sende.',
+          ),
+          ...(rival.title ? [h('p', { class: 'rival-card__title' }, `Unvanı: ${titleById(rival.title).name}`)] : []),
+        ),
+      ),
+      rolePicker(role, profile.records, (chosen) => (role = chosen)),
+      ...(profile.runs === 0
+        ? [h('section', { class: 'help', 'aria-label': 'Nasıl oynanır' }, howToPlay())]
+        : []),
+      home,
+      h('div', { class: 'start__cta' }, accept),
     ),
   );
 }

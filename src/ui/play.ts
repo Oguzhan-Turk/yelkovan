@@ -1,10 +1,12 @@
 import { ACTIONS, type Action, type GameEvent, type Incident, type Point, type World, type WorldEvent } from '../engine';
+import { rivalScoreAt, type Challenge } from '../meta/challenge';
 import { ACTION_INFO, actionIcon } from './actions';
 import { h, onPress, setText } from './dom';
-import { formatClock, formatCost, formatScore, formatUptime } from './format';
+import { formatClock, formatCost, formatScore, formatUptime, rivalName } from './format';
 import { createPanel } from './panel';
 import { Scene } from './scene/scene';
 import { setDawn } from './sky';
+import type { Sound } from './sound';
 
 /** Longest step fed to the world per frame, so a stalled tab does not skip ahead. */
 const MAX_FRAME_S = 0.25;
@@ -22,7 +24,20 @@ const DIRECTION_KEYS: Readonly<Record<string, Point>> = {
   KeyD: { x: 1, y: 0 }, ArrowRight: { x: 1, y: 0 },
 };
 
-export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World) => void): void {
+export interface PlayOptions {
+  readonly rival: Challenge | null;
+  readonly sound: Sound;
+  readonly muted: boolean;
+  readonly onMuted: (muted: boolean) => void;
+  readonly onEnd: (world: World) => void;
+}
+
+/** Runs one shift. Returns a function that stops it early, without a result. */
+export function mountPlay(
+  root: HTMLElement,
+  world: World,
+  { rival, sound, muted, onMuted, onEnd }: PlayOptions,
+): () => void {
   const { game } = world;
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -34,6 +49,7 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
   let switchedAt = -Infinity;
   let frameId = 0;
   let lastFrame = 0;
+  let endTimer = 0;
 
   // --- Layout --------------------------------------------------------------
 
@@ -46,6 +62,21 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
   const energy = h('div', { class: 'meter meter--energy', 'aria-hidden': 'true' }, energyFill);
   const score = h('span', { class: 'hud__score num' });
   const combo = h('span', { class: 'hud__combo num' });
+
+  const mute = h('button', { type: 'button', class: 'mute' });
+  function showMuted(): void {
+    mute.replaceChildren(soundIcon(muted));
+    mute.setAttribute('aria-label', muted ? 'Sesi aç' : 'Sesi kapat');
+  }
+  function toggleMute(): void {
+    muted = !muted;
+    showMuted();
+    onMuted(muted);
+  }
+  showMuted();
+  mute.addEventListener('click', toggleMute);
+
+  const rivalLine = h('p', { class: 'hud__rival', hidden: rival === null });
 
   const canvas = h('canvas', {
     class: 'room__canvas',
@@ -93,7 +124,8 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
           budget,
         ),
         h('div', { class: 'hud__meter' }, h('span', { class: 'hud__label' }, 'enerji'), energyValue, energy),
-        h('div', { class: 'hud__points' }, score, combo),
+        h('div', { class: 'hud__points' }, score, combo, mute),
+        rivalLine,
       ),
       room,
       h('div', { class: 'console' }, log, panel.el, actions),
@@ -111,6 +143,7 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
       return;
     }
     const good = events.some((e) => e.type === 'resolve' && e.outcome === 'correct');
+    sound.play(good ? 'correct' : 'wrong', game.combo);
     flash(actionButtons.get(action)!, good ? 'flash-good' : 'flash-bad');
     // The jump to the next incident in reach is the player's own doing, not a misfire.
     selected = null;
@@ -133,18 +166,26 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
       scene.react(event);
       switch (event.type) {
         case 'spawn':
+          if (!event.incident.chain) sound.play('alarm');
           if (event.incident.id === 1) writeLog('İlk alarm geldi. İstasyona koş!', 'info');
           break;
         case 'resolve':
           reportOutcome(event);
+          if (event.outcome === 'timeout') sound.play('timeout');
           break;
         case 'hour':
           announceHour(event.unlocked);
+          sound.play('hour');
           break;
         case 'coffee':
           writeLog('Kahve içildi. Gözler açıldı.', 'good');
+          sound.play('coffee');
+          break;
+        case 'chain':
+          reportChain(event);
           break;
         case 'end':
+          sound.play(event.status === 'won' ? 'win' : 'lose');
           finish();
           break;
       }
@@ -162,6 +203,16 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
     }[outcome];
     writeLog(text, outcome === 'correct' ? 'good' : 'bad');
     if (cost > 0) flash(uptime, 'flash-bad');
+  }
+
+  function reportChain({ phase, points }: Extract<GameEvent, { type: 'chain' }>): void {
+    if (phase === 'open') {
+      writeLog(`Zincirleme arıza! Üçünü de çöz: +${formatScore(game.config.chain.bonus)}`, 'bad');
+      sound.play('chain');
+    } else if (phase === 'solved') {
+      writeLog(`Zincir kırıldı! +${formatScore(points)}`, 'good');
+      sound.play('chainSolved');
+    }
   }
 
   function announceHour(unlocked: readonly Action[]): void {
@@ -182,11 +233,17 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
     listeners.abort();
     world.steer({ x: 0, y: 0 });
     // Frames keep running until the screen changes, so the last result can be seen.
-    setTimeout(() => {
-      stopFrames();
-      sizes.disconnect();
+    endTimer = window.setTimeout(() => {
+      stop();
       onEnd(world);
     }, END_DELAY_MS);
+  }
+
+  function stop(): void {
+    clearTimeout(endTimer);
+    listeners.abort();
+    stopFrames();
+    sizes.disconnect();
   }
 
   // --- Frames --------------------------------------------------------------
@@ -210,8 +267,19 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
     energyFill.style.transform = `scaleX(${world.energy})`;
     energy.dataset.level = world.energy > LOW_ENERGY ? 'ok' : 'critical';
     setText(energyValue, world.energy > LOW_ENERGY ? `%${Math.ceil(world.energy * 100)}` : 'kahve!');
+    if (rival) renderRival(rival);
     setDawn(game.elapsed / game.shiftSeconds);
     scene.draw(dt);
+  }
+
+  function renderRival(them: Challenge): void {
+    const theirs = rivalScoreAt(them, game.elapsed, game.config.secondsPerHour);
+    const lead = game.score - theirs;
+    const fired = them.clockMinutes < game.config.hours.length * 60 && game.clockMinutes >= them.clockMinutes;
+    const state = fired ? ` (kovuldu, ${formatClock(them.clockMinutes)})` : '';
+    const gap = lead === 0 ? 'başa baş' : lead > 0 ? `+${formatScore(lead)} öndesin` : `${formatScore(-lead)} geridesin`;
+    setText(rivalLine, `${rivalName(them.name)} ${formatScore(theirs)}${state} · ${gap}`);
+    rivalLine.dataset.lead = lead >= 0 ? 'ahead' : 'behind';
   }
 
   function frame(now: number): void {
@@ -309,6 +377,7 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
         steerFromKeys();
         return;
       }
+      if (e.code === 'KeyM' && !e.repeat) toggleMute();
       const action = ACTIONS[Number(e.key) - 1];
       if (action && !e.repeat) act(action);
     },
@@ -338,4 +407,14 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
   );
 
   startFrames();
+  return stop;
+}
+
+function soundIcon(muted: boolean): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path d="M4 9v6h4l5 4V5L8 9z"/>${muted ? '<path d="m17 9 5 6"/><path d="m22 9-5 6"/>' : '<path d="M17 9a4 4 0 0 1 0 6"/><path d="M19.5 6.5a8 8 0 0 1 0 11"/>'}`;
+  return svg;
 }

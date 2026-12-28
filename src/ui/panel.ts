@@ -47,7 +47,7 @@ export function createPanel(world: World, onPickStation: (id: string) => void) {
     const clue = line.slice(from, to);
     alarm.style.setProperty('--team', TEAM_INFO[incident.team].color);
     team.textContent = TEAM_INFO[incident.team].label;
-    source.textContent = incident.alarm.source;
+    source.textContent = incident.chain ? `${incident.alarm.source} · zincir` : incident.alarm.source;
     text.replaceChildren(
       line.slice(0, from),
       world.isClueVisible(incident) ? h('mark', {}, clue) : clue,

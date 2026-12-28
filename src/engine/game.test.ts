@@ -38,15 +38,18 @@ const solveAll = (g: Game) => {
 };
 
 /** Cards that never expire, so the board can fill up. */
+/** Regular incidents only: the chain is moved past the end of the shift. */
+const noChain: GameConfig = { ...CONFIG, chain: { ...CONFIG.chain, fromHour: 100, toHour: 100 } };
+
 const slowIncidents: GameConfig = {
-  ...CONFIG,
+  ...noChain,
   hours: CONFIG.hours.map((h) => ({ ...h, incidentDuration: 1000 })),
 };
 
 describe('config', () => {
   it('matches the difficulty table in the design', () => {
     expect(CONFIG.hours.map((h) => [h.spawnInterval, h.incidentDuration])).toEqual([
-      [4, 14], [3.6, 13.5], [3.2, 13], [2.8, 12], [2.5, 11], [2.3, 10], [2.1, 9], [1.95, 8.5],
+      [4, 14], [3.4, 13.5], [2.9, 13], [2.4, 11.5], [2.1, 10.5], [1.9, 9.5], [1.8, 9], [1.7, 8.5],
     ]);
     expect(new Game(1).shiftSeconds).toBe(240);
   });
@@ -64,7 +67,7 @@ describe('spawning', () => {
   it.each(CONFIG.hours.map((h, hour) => ({ hour, ...h })))(
     'hour $hour: every $spawnInterval s, incidents live $incidentDuration s',
     ({ hour, spawnInterval, incidentDuration }) => {
-      const game = new Game(7);
+      const game = new Game(7, noChain);
       const spawns = only(run(game, solveAll, 0.01), 'spawn') as (Of<'spawn'> & { at: number })[];
       const inHour = spawns.filter((s) => s.at > hour * 30 && s.at < (hour + 1) * 30);
       expect(inHour.length).toBeGreaterThan(5);
@@ -75,22 +78,16 @@ describe('spawning', () => {
     },
   );
 
-  it('never opens more than 6 incidents and does not pile up waiting spawns', () => {
+  it('skips an incident when its team has no free station, without touching the later ones', () => {
     const game = new Game(3, slowIncidents);
-    game.tick(60);
+    const spawned = only(game.tick(100), 'spawn').map((e) => e.incident);
+    expect(spawned).toHaveLength(6);
     expect(game.incidents).toHaveLength(6);
-
-    game.act(game.incidents[0]!.id, game.incidents[0]!.answer);
-    expect(only(game.tick(0.01), 'spawn')).toHaveLength(1);
-    expect(game.incidents).toHaveLength(6);
-
-    // Leave a spawn waiting, then free two stations at once: only one incident comes in
-    // right away, the next one has to wait for the normal interval.
-    game.tick(10);
-    game.act(game.incidents[0]!.id, game.incidents[0]!.answer);
-    game.act(game.incidents[0]!.id, game.incidents[0]!.answer);
-    expect(only(game.tick(1), 'spawn')).toHaveLength(1);
-    expect(game.incidents).toHaveLength(5);
+    const freed = spawned[0]!;
+    game.act(freed.id, freed.answer);
+    const next = game.script.entries.find((e) => e.at > 100 && e.team === freed.team)!;
+    const late = only(game.tick(next.at - 100 + 0.001), 'spawn');
+    expect(late.map((e) => e.incident.alarm)).toEqual([next.alarm]);
   });
 });
 

@@ -144,10 +144,6 @@ button {
   color: var(--muted);
 }
 
-.start__form {
-  display: contents;
-}
-
 .roles {
   border: 0;
   min-width: 0;
@@ -204,6 +200,7 @@ button {
 }
 
 .rules {
+  margin-top: 12px;
   display: grid;
   gap: 6px;
   padding-left: 1.4em;
@@ -257,8 +254,103 @@ button {
   grid-row: 1 / span 2;
 }
 
-.start__cta .btn {
-  width: 100%;
+.start__cta {
+  display: grid;
+  gap: 8px;
+}
+
+.notice {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--amber);
+  border-radius: var(--radius);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.streak {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--amber);
+}
+
+.role__record {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.btn--big {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-height: 64px;
+  padding: 8px 16px;
+  line-height: 1.3;
+}
+
+.btn__label {
+  font-size: 18px;
+}
+
+.btn__note {
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.how {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.fold {
+  border-top: 1px solid var(--line);
+}
+
+.fold summary {
+  padding: 11px 2px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fold[open] {
+  padding-bottom: 14px;
+}
+
+.fold summary .num {
+  margin-left: 4px;
+  color: var(--amber);
+}
+
+.badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  list-style: none;
+}
+
+.badge {
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.badge strong {
+  display: block;
+  font-size: 14px;
+}
+
+.badge.is-owned {
+  border: 1px solid var(--amber);
+  background: color-mix(in srgb, var(--amber) 12%, var(--panel));
+}
+
+.badge.is-owned strong {
+  color: var(--text);
 }
 
 .start__note {
@@ -278,7 +370,11 @@ button {
     height: 60px;
   }
   .help .rules {
+    margin-top: 10px;
     gap: 4px;
+  }
+  .welcome .roles__note {
+    display: none;
   }
   .guide {
     margin-top: 10px;
@@ -307,20 +403,16 @@ button {
 }
 
 @media (min-width: 860px) {
-  .start__intro {
-    align-self: end;
-  }
   .start {
     grid-template-columns: 1.1fr 1fr;
     grid-template-rows: auto auto auto;
     column-gap: 64px;
     row-gap: 24px;
   }
-  .start > *,
-  .start__form > * {
+  .start > * {
     grid-column: 1;
   }
-  .start .help {
+  .start > .help {
     grid-column: 2;
     grid-row: 1 / span 3;
     align-self: center;
@@ -332,9 +424,59 @@ button {
   .guide__row {
     padding: 12px 16px;
   }
-  .start__cta .btn {
-    width: auto;
-    padding: 0 36px;
+}
+
+/* --- Welcome -------------------------------------------------------------- */
+
+.welcome {
+  max-width: 560px;
+  display: grid;
+  gap: 18px;
+  align-content: center;
+}
+
+.rival-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px 14px 10px;
+  border: 2px solid var(--team);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--team) 12%, var(--panel));
+}
+
+.rival-card__portrait {
+  width: 96px;
+  height: 96px;
+}
+
+.rival-card h1 {
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.rival-card p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.rival-card__title {
+  color: var(--amber);
+}
+
+.welcome .role__portrait {
+  width: 60px;
+  height: 60px;
+}
+
+@media (max-width: 859px) {
+  .welcome {
+    gap: 12px;
+    padding-bottom: 0;
   }
 }
 
@@ -396,6 +538,39 @@ button {
 
 .hud__combo[data-combo='5'] {
   color: var(--green);
+}
+
+.hud__rival {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font: 600 13px/18px var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hud__rival[data-lead='ahead'] {
+  color: var(--green);
+}
+
+.hud__rival[data-lead='behind'] {
+  color: #ff938d;
+}
+
+.mute {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 32px;
+  margin: -4px -6px -4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.mute .icon {
+  width: 22px;
+  height: 22px;
 }
 
 .hud__meter {
@@ -881,70 +1056,70 @@ button {
 /* --- End ------------------------------------------------------------------ */
 
 .end {
-  max-width: 640px;
+  max-width: 600px;
   display: grid;
-  gap: 24px;
+  gap: 14px;
   align-content: center;
 }
 
-.end h1 {
-  font-size: clamp(30px, 6vw, 46px);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
+/* The part people screenshot: who you were tonight. */
+.hero {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.end__outcome {
+  font-size: 18px;
+  line-height: 1.3;
   outline: none;
 }
 
-.end--won h1 {
+.end__outcome.is-won {
   color: var(--green);
 }
 
-.end--lost h1 {
-  color: var(--red);
+.end__outcome.is-lost {
+  color: #ff938d;
 }
 
-.end__header {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 16px;
-  align-items: center;
+.hero__portrait {
+  width: 112px;
+  height: 112px;
+  margin-top: 6px;
 }
 
-.end__role {
-  text-align: center;
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.end__portrait {
-  width: 88px;
-  height: 88px;
-}
-
-.end__subtitle {
-  margin-top: 8px;
+.hero__label {
+  margin-top: 6px;
+  font-size: 15px;
   color: #c3cddd;
+}
+
+.hero__title {
+  font-size: clamp(32px, 9.4vw, 52px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--amber);
+}
+
+.hero__line {
+  margin-top: 8px;
+  max-width: 40ch;
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
-}
-
-.stat {
-  /* Values share a baseline even if one label wraps. */
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 14px 16px;
-}
-
-.stat--main {
-  grid-column: 1 / -1;
-  border-bottom: 1px solid var(--line);
 }
 
 .stat dt {
@@ -954,37 +1129,86 @@ button {
 }
 
 .stat dd {
-  font-size: 20px;
+  font-size: clamp(15px, 4.4vw, 20px);
   font-weight: 600;
 }
 
-.stat--main dd {
-  font-size: 48px;
-  line-height: 1.15;
+.duel {
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  text-align: center;
 }
 
-.end__best {
+.duel--win {
+  border-color: var(--green);
+}
+
+.duel--loss {
+  border-color: var(--red);
+}
+
+.duel__verdict {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.duel table {
+  width: 100%;
+  margin-top: 6px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.duel th,
+.duel td {
+  padding: 2px 4px;
+  overflow-wrap: anywhere;
+}
+
+.duel thead th {
+  font-size: 15px;
+}
+
+.duel tbody th {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.duel__title {
+  margin-top: 4px;
   font-size: 14px;
   color: var(--amber);
+}
+
+.end__notes {
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.end__badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.badge-chip {
+  padding: 1px 10px;
+  border: 1px solid var(--amber);
+  border-radius: 999px;
+  font-weight: 600;
 }
 
 .end__cta {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.btn--quiet {
-  grid-column: 1 / -1;
-  min-height: 44px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.end__cta {
+  gap: 8px;
   transition: opacity 0.2s;
 }
 
@@ -992,19 +1216,109 @@ button {
   opacity: 0.5;
 }
 
-.end__cta .btn {
-  padding: 0 12px;
+/* Always in reach on a phone, however long the result is. */
+@media (max-width: 859px) {
+  .end {
+    align-content: start;
+  }
+  .end__cta--main {
+    position: sticky;
+    bottom: 0;
+    margin-inline: -16px;
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  .end .hero__portrait {
+    width: 92px;
+    height: 92px;
+  }
 }
 
-.share-fallback {
+.end__cta .btn {
+  padding-inline: 10px;
+}
+
+.end__cta .btn:not(.btn--big) {
+  min-height: 46px;
+}
+
+.btn--quiet,
+.end__cta .btn--quiet {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: #b4c0d4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.end__status {
+  min-height: 1.5em;
+  margin-top: -8px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--green);
+}
+
+.end__worst {
+  font-size: 14px;
+  text-align: center;
+  color: #b4c0d4;
+}
+
+.field {
   width: 100%;
-  padding: 12px;
-  border: 1px solid var(--line);
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #4a5c7e;
   border-radius: var(--radius);
-  background: var(--panel);
+  background: var(--bg);
   color: var(--text);
   font-size: 16px;
   resize: none;
+}
+
+.field.num {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+/* --- Challenge dialog ------------------------------------------------------ */
+
+.sheet {
+  width: min(440px, calc(100vw - 24px));
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.sheet::backdrop {
+  background: rgb(5 8 15 / 0.75);
+}
+
+.sheet__body {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+}
+
+.sheet__body h2 {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.sheet__body p,
+.sheet__body label {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.sheet__status {
+  min-height: 1.4em;
+  color: var(--green);
 }
 
 /* --- Motion --------------------------------------------------------------- */

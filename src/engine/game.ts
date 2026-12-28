@@ -1,15 +1,14 @@
-import { ALARMS, MISLEADING_DETAILS } from './alarms';
 import { CONFIG, type GameConfig, type HourConfig } from './config';
-import { createBag, createRng, pick, type Rng } from './rng';
 import type { Station } from './office';
+import { createScript, type NightScript, type ScriptEntry } from './script';
 import {
   ACTIONS,
   TEAMS,
   type Action,
-  type Alarm,
   type GameEvent,
   type Incident,
   type Outcome,
+  type Result,
   type Status,
   type Team,
 } from './types';
@@ -23,13 +22,18 @@ const EPSILON = 1e-9;
  * character is close enough to act is the world's business, not this class's.
  */
 export class Game {
-  private readonly rng: Rng;
-  private readonly draw: Record<Team, Record<Action, () => Alarm>>;
+  /** The whole night, fixed before the first second. */
+  readonly script: NightScript;
   private readonly open: Incident[] = [];
   private readonly missCounts: Record<Action, number> = { restart: 0, rollback: 0, scale: 0, ignore: 0 };
   private readonly teamMissCounts: Record<Team, number> = { backend: 0, frontend: 0, mobile: 0 };
+  private readonly history: Result[] = [];
+  private readonly scoreByHour: number[] = [];
   private nextId = 1;
-  private spawnIn: number;
+  /** Index of the next regular script entry. */
+  private cursor = 0;
+  private chain: 'ahead' | 'open' | 'solved' | 'failed' = 'ahead';
+  private chainLeft = 0;
 
   private _status: Status = 'playing';
   private _elapsed = 0;
@@ -44,15 +48,7 @@ export class Game {
     private readonly stations: readonly Pick<Station, 'id' | 'team'>[],
     readonly config: GameConfig = CONFIG,
   ) {
-    this.rng = createRng(seed);
-    const bags = (team: Team) => ({
-      restart: createBag(this.rng, ALARMS[team].restart),
-      rollback: createBag(this.rng, ALARMS[team].rollback),
-      scale: createBag(this.rng, ALARMS[team].scale),
-      ignore: createBag(this.rng, ALARMS[team].ignore),
-    });
-    this.draw = { backend: bags('backend'), frontend: bags('frontend'), mobile: bags('mobile') };
-    this.spawnIn = config.firstSpawnDelay;
+    this.script = createScript(seed, stations, config);
     this._uptime = config.uptime.start;
   }
 
@@ -102,9 +98,17 @@ export class Game {
   get misses(): Readonly<Record<Action, number>> {
     return this.missCounts;
   }
-  get unlocked(): Action[] {
-    const open = new Set(this.config.hours.slice(0, this._hour + 1).flatMap((h) => h.unlocks));
-    return ACTIONS.filter((a) => open.has(a));
+  /** Every closed incident, in order. */
+  get results(): readonly Result[] {
+    return this.history;
+  }
+  /** Whether the chain failure was solved, lost, or never got decided. */
+  get chainOutcome(): 'solved' | 'failed' | 'none' {
+    return this.chain === 'solved' || this.chain === 'failed' ? this.chain : 'none';
+  }
+  /** Score at the end of each hour; hours that were not played repeat the final score. */
+  get hourlyScores(): number[] {
+    return this.config.hours.map((_, hour) => this.scoreByHour[hour] ?? this._score);
   }
   get teamMisses(): Readonly<Record<Team, number>> {
     return this.teamMissCounts;
@@ -131,7 +135,6 @@ export class Game {
       const step = Math.min(left, this.timeToNextEvent());
       left -= step;
       this._elapsed += step;
-      this.spawnIn = Math.max(0, this.spawnIn - step);
       for (const i of this.open) i.remaining = Math.max(0, i.remaining - step);
       this.settle(events);
     }
@@ -146,7 +149,7 @@ export class Game {
     const events: GameEvent[] = [];
     const outcome: Outcome =
       action === incident.answer ? 'correct' : incident.answer === 'ignore' ? 'needless' : 'wrong';
-    this.resolve(incident, outcome, events);
+    this.resolve(incident, outcome, action, events);
     return events;
   }
 
@@ -154,17 +157,29 @@ export class Game {
     return this.config.hours[this._hour]!;
   }
 
-  private freeStations(): Pick<Station, 'id' | 'team'>[] {
-    return this.stations.filter((s) => !this.open.some((i) => i.station === s.id));
+  /** The wanted station, else the team's other one, else none. */
+  private freeStation(team: Team, wanted?: string): string | null {
+    const free = this.stations.filter((s) => s.team === team && !this.open.some((i) => i.station === s.id));
+    return (free.find((s) => s.id === wanted) ?? free[0])?.id ?? null;
   }
 
-  private get hasRoom(): boolean {
-    return this.open.length < this.stations.length;
+  private get chainDue(): boolean {
+    return this.chain === 'ahead' && this._elapsed >= this.script.chain.at - EPSILON;
+  }
+
+  private get chainFits(): boolean {
+    return TEAMS.every((team) => this.freeStation(team) !== null);
   }
 
   private timeToNextEvent(): number {
     let next = (this._hour + 1) * this.config.secondsPerHour - this._elapsed;
-    if (this.hasRoom) next = Math.min(next, this.spawnIn);
+    const entry = this.script.entries[this.cursor];
+    if (entry) next = Math.min(next, entry.at - this._elapsed);
+    if (this.chainDue) {
+      if (this.chainFits) return 0;
+    } else if (this.chain === 'ahead') {
+      next = Math.min(next, this.script.chain.at - this._elapsed);
+    }
     for (const incident of this.open) next = Math.min(next, incident.remaining);
     return Math.max(0, next);
   }
@@ -172,13 +187,14 @@ export class Game {
   /** Applies everything that is due right now: timeouts, hour change, spawn. */
   private settle(events: GameEvent[]): void {
     for (const incident of this.open.filter((i) => i.remaining <= EPSILON)) {
-      this.resolve(incident, 'timeout', events);
+      this.resolve(incident, 'timeout', null, events);
       if (this._status !== 'playing') return;
     }
 
     const boundary = (this._hour + 1) * this.config.secondsPerHour;
     if (this._elapsed >= boundary - EPSILON) {
       this._elapsed = boundary;
+      this.scoreByHour.push(this._score);
       if (this._hour + 1 >= this.config.hours.length) {
         this.end('won', events);
         return;
@@ -187,53 +203,76 @@ export class Game {
       events.push({ type: 'hour', hour: this._hour, unlocked: this.hourConfig.unlocks });
     }
 
-    // With every station taken the timer rests at zero, so a waiting spawn never piles up.
-    if (this.spawnIn <= EPSILON && this.hasRoom) {
-      const incident = this.createIncident();
-      this.open.push(incident);
-      this.spawnIn = this.hourConfig.spawnInterval;
-      events.push({ type: 'spawn', incident });
+    // The chain opens as soon as every team has a free station. Until then regular
+    // incidents stay away, so the wait is at most one incident's lifetime.
+    if (this.chainDue && this.chainFits) this.openChain(events);
+
+    for (let entry; (entry = this.script.entries[this.cursor]) && entry.at <= this._elapsed + EPSILON; this.cursor++) {
+      // No free station in the team: the incident is skipped, never postponed, so a
+      // player who falls behind does not change what comes later.
+      const station = this.chainDue ? null : this.freeStation(entry.team, entry.station);
+      if (station) this.spawn(entry, station, this.hourConfig.incidentDuration, false, events);
     }
   }
 
-  private createIncident(): Incident {
-    const free = this.freeStations();
-    // Pick the team first, so a team with one busy station is not picked less often.
-    const team = pick(this.rng, TEAMS.filter((t) => free.some((s) => s.team === t)));
-    const station = pick(this.rng, free.filter((s) => s.team === team)).id;
-    const answer = pick(this.rng, this.unlocked);
-    const alarm = this.draw[team][answer]();
-    const { fromHour, chance } = this.config.misleading;
-    let detail: string | null = null;
-    if (this._hour >= fromHour && this.rng() < chance) {
-      const hint = pick(this.rng, ACTIONS.filter((a) => a !== answer));
-      detail = pick(this.rng, MISLEADING_DETAILS[hint]);
+  private openChain(events: GameEvent[]): void {
+    const { story } = this.script.chain;
+    this.chain = 'open';
+    this.chainLeft = story.parts.length;
+    events.push({ type: 'chain', phase: 'open', title: story.title, points: 0 });
+    for (const part of story.parts) {
+      const station = this.freeStation(part.team)!;
+      this.spawn({ ...part, detail: null }, station, this.config.chain.duration, true, events);
     }
-    const duration = this.hourConfig.incidentDuration;
+  }
+
+  private spawn(
+    { team, answer, alarm, detail }: Pick<ScriptEntry, 'team' | 'answer' | 'alarm' | 'detail'>,
+    station: string,
+    duration: number,
+    chain: boolean,
+    events: GameEvent[],
+  ): void {
     const id = this.nextId++;
-    return { id, team, station, alarm, detail, answer, hour: this._hour, duration, remaining: duration };
+    const incident = { id, team, station, alarm, detail, answer, chain, hour: this._hour, duration, remaining: duration };
+    this.open.push(incident);
+    events.push({ type: 'spawn', incident });
   }
 
-  private resolve(incident: Incident, outcome: Outcome, events: GameEvent[]): void {
+  private resolve(incident: Incident, outcome: Outcome, action: Action | null, events: GameEvent[]): void {
     this.open.splice(this.open.indexOf(incident), 1);
-    if (outcome === 'correct') {
+    const good = outcome === 'correct';
+    let points = 0;
+    let cost = 0;
+    if (good) {
       const { base, maxCombo, speedBonus } = this.config.score;
       // EPSILON settles exact halves, which float noise would otherwise round either way.
       const bonus = Math.round((incident.remaining / incident.duration) * speedBonus + EPSILON);
-      const points = base * this._combo + bonus;
+      points = base * this._combo + bonus;
       this._score += points;
       this._resolved += 1;
       this._combo = Math.min(maxCombo, this._combo + 1);
-      events.push({ type: 'resolve', incident, outcome, points, cost: 0 });
-      return;
+    } else {
+      cost = this.config.uptime.cost[outcome];
+      this._uptime -= cost;
+      this._combo = 1;
+      this.missCounts[incident.answer] += 1;
+      this.teamMissCounts[incident.team] += 1;
     }
-    const cost = this.config.uptime.cost[outcome];
-    this._uptime -= cost;
-    this._combo = 1;
-    this.missCounts[incident.answer] += 1;
-    this.teamMissCounts[incident.team] += 1;
-    events.push({ type: 'resolve', incident, outcome, points: 0, cost });
+    this.history.push({ incident, outcome, action, points, left: incident.remaining, at: this._elapsed });
+    events.push({ type: 'resolve', incident, outcome, points, cost });
+    if (incident.chain) this.updateChain(good, events);
     if (this._uptime < this.config.uptime.sla) this.end('lost', events);
+  }
+
+  private updateChain(good: boolean, events: GameEvent[]): void {
+    if (this.chain !== 'open') return;
+    this.chainLeft -= 1;
+    if (good && this.chainLeft > 0) return;
+    this.chain = good ? 'solved' : 'failed';
+    const points = good ? this.config.chain.bonus : 0;
+    this._score += points;
+    events.push({ type: 'chain', phase: this.chain, title: this.script.chain.story.title, points });
   }
 
   private end(status: 'won' | 'lost', events: GameEvent[]): void {

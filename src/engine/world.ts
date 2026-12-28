@@ -29,11 +29,12 @@ export class World {
   private _walked = 0;
   private _energy = 1;
   private _brewed = 0;
+  private _coffees = 0;
   private direction: Point = STILL;
   private _target: Point | null = null;
 
   constructor(
-    seed: number,
+    readonly seed: number,
     readonly role: Team,
     readonly config: GameConfig = CONFIG,
   ) {
@@ -68,6 +69,10 @@ export class World {
   /** Progress of the coffee being made, 0..1. */
   get coffeeProgress(): number {
     return this._brewed / this.config.energy.coffeeSeconds;
+  }
+  /** Coffees had tonight. */
+  get coffees(): number {
+    return this._coffees;
   }
   /** Where the character is walking to on its own, if anywhere. */
   get target(): Point | null {
@@ -184,6 +189,7 @@ export class World {
     if (this._brewed >= coffeeSeconds - 1e-9) {
       this._brewed = 0;
       this._energy = 1;
+      this._coffees += 1;
       events.push({ type: 'coffee' });
     }
   }

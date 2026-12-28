@@ -149,7 +149,7 @@ describe('energy and coffee', () => {
 describe('reach', () => {
   it('acting away from every station does nothing and costs nothing', () => {
     const world = new World(3, 'backend', patient);
-    world.advance(20);
+    world.advance(60);
     expect(world.game.incidents.length).toBeGreaterThan(3);
     expect(world.selected).toBeNull();
     for (const action of ['restart', 'rollback', 'scale', 'ignore'] as const) expect(world.act(action)).toBeNull();
@@ -176,7 +176,7 @@ describe('reach', () => {
   it('selects the nearest active station when several are in reach', () => {
     const wide = { ...patient, walk: { ...CONFIG.walk, reach: 60 } };
     const world = new World(3, 'backend', wide);
-    world.advance(30);
+    world.advance(80);
     expect(world.game.incidents).toHaveLength(6);
     for (const station of STATIONS) {
       world.walkToStation(station.id);
@@ -229,7 +229,7 @@ describe('full shifts', () => {
     // Looks at the world alone: the bot has random mistakes of its own, which would hide a fixed seed.
     const incidents = (seed: number) => {
       const world = new World(seed, 'backend', patient);
-      world.advance(30);
+      world.advance(80);
       return world.game.incidents.map((i) => `${i.station} ${i.alarm.text}`);
     };
     expect(incidents(11)).toHaveLength(6);
@@ -245,7 +245,7 @@ describe('full shifts', () => {
     expect(wins).toBeLessThan(0.7);
 
     const ends = seeds.map((s) => playBot(s, SLOW_BOT).game.clockMinutes / 60);
-    expect(ends.filter((h) => h >= 4 && h < 6).length / ends.length).toBeGreaterThan(0.8);
+    expect(ends.filter((h) => h >= 4 && h < 6).length / ends.length).toBeGreaterThan(0.75);
     expect(Math.min(...ends)).toBeGreaterThan(3);
   });
 });

@@ -25,6 +25,15 @@ interface Effect {
   age: number;
 }
 
+interface Banner {
+  readonly heading: string;
+  readonly line: string;
+  readonly color: string;
+  age: number;
+}
+
+const BANNER_SECONDS = 2.6;
+
 export type Hit =
   | { readonly type: 'station'; readonly id: string }
   | { readonly type: 'coffee' }
@@ -42,6 +51,7 @@ export class Scene {
   private pixels = 0;
   private time = 0;
   private effects: Effect[] = [];
+  private banner: Banner | null = null;
   private readonly cat: Cat;
 
   // Character animation state, smoothed so it does not snap between poses.
@@ -94,6 +104,12 @@ export class Scene {
   react(event: WorldEvent): void {
     if (event.type === 'resolve') this.resolve(event);
     if (event.type === 'coffee') this.mug = 5;
+    if (event.type === 'chain' && event.phase === 'open') {
+      this.banner = { heading: 'ZİNCİRLEME ARIZA', line: event.title, color: '#ff8a83', age: 0 };
+    }
+    if (event.type === 'chain' && event.phase === 'solved') {
+      this.banner = { heading: `ZİNCİR KIRILDI +${event.points}`, line: event.title, color: '#5cf0b1', age: 0 };
+    }
   }
 
   private resolve({ incident, outcome, points, cost }: Extract<GameEvent, { type: 'resolve' }>): void {
@@ -137,6 +153,7 @@ export class Scene {
     for (const e of this.effects) if (!e.good) this.drawSmoke(e);
 
     if (!calm) drawSteam(ctx, time, world.coffeeProgress > 0 ? 2.2 : 1);
+    this.drawChainLinks(game.incidents);
     this.drawTarget();
     // Whoever stands lower in the room is closer to the viewer.
     this.cat.update(dt, new Set(byStation.keys()));
@@ -155,6 +172,48 @@ export class Scene {
       this.drawEffect(e);
     }
     this.effects = this.effects.filter((e) => e.age < e.duration);
+    if (this.banner) this.drawBanner(this.banner, dt);
+  }
+
+  /** Live wires between the open incidents of the chain failure. */
+  private drawChainLinks(incidents: readonly Incident[]): void {
+    const points = STATIONS.filter((s) => incidents.some((i) => i.chain && i.station === s.id)).map(bubbleAt);
+    if (points.length < 2) return;
+    const { ctx } = this;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const p of points) ctx.lineTo(p.x, p.y);
+    if (points.length > 2) ctx.closePath();
+    ctx.strokeStyle = 'rgba(255, 84, 76, 0.3)';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    ctx.setLineDash([2.4, 2.4]);
+    ctx.lineDashOffset = this.calm ? 0 : -this.time * 14;
+    ctx.strokeStyle = '#ffc861';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawBanner(banner: Banner, dt: number): void {
+    const { ctx } = this;
+    banner.age += dt;
+    if (banner.age >= BANNER_SECONDS) {
+      this.banner = null;
+      return;
+    }
+    const show = Math.min(1, banner.age / 0.18, (BANNER_SECONDS - banner.age) / 0.3);
+    ctx.save();
+    ctx.globalAlpha = clamp01(show);
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.88)';
+    ctx.fillRect(0, 50, ROOM_SIZE, 18);
+    ctx.fillStyle = banner.color;
+    ctx.fillRect(0, 50, ROOM_SIZE, 0.7);
+    ctx.fillRect(0, 67.3, ROOM_SIZE, 0.7);
+    label(ctx, banner.heading, 50, 56.6, 6, banner.color, { weight: 800 });
+    label(ctx, banner.line, 50, 63.2, 4, '#ffffff', { weight: 600 });
+    ctx.restore();
   }
 
   private drawTarget(): void {

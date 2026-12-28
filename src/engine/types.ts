@@ -23,6 +23,8 @@ export interface Incident {
   /** Misleading secondary detail; never the real clue. */
   readonly detail: string | null;
   readonly answer: Action;
+  /** Part of the night's chain failure. */
+  readonly chain: boolean;
   /** In-game hour it appeared in. */
   readonly hour: number;
   /** Total lifetime in seconds, fixed at spawn. */
@@ -32,6 +34,19 @@ export interface Incident {
 }
 
 export type Outcome = 'correct' | 'wrong' | 'needless' | 'timeout';
+/** How one incident ended. */
+export interface Result {
+  readonly incident: Incident;
+  readonly outcome: Outcome;
+  /** What the player did; null when nobody came. */
+  readonly action: Action | null;
+  readonly points: number;
+  /** Seconds that were left. */
+  readonly left: number;
+  /** Seconds into the shift. */
+  readonly at: number;
+}
+
 export type Status = 'playing' | 'won' | 'lost';
 
 export type GameEvent =
@@ -44,6 +59,12 @@ export type GameEvent =
       readonly points: number;
       /** Uptime lost, in thousandths of a percent. */
       readonly cost: number;
+    }
+  | {
+      readonly type: 'chain';
+      readonly phase: 'open' | 'solved' | 'failed';
+      readonly title: string;
+      readonly points: number;
     }
   | { readonly type: 'end'; readonly status: 'won' | 'lost' };
 
