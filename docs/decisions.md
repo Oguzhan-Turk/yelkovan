@@ -58,3 +58,12 @@ Her karar "ne" ve "neden" ile yazılır. Yeni karar en alta eklenir.
 - **Neden:** İstek, oyunun geri getirmesi, insanları konuşturması ve birbirine karşı oynatması. Engine deterministik olduğu için "aynı seed, aynı gece" sunucu olmadan mümkün; iki kişi aynı nöbeti oynayıp sonucu linkle taşıyabiliyor.
 - **Bilinen sınır:** Linkteki skor doğrulanmıyor, kurcalanabilir. Arkadaş arası oyun için kabul edildi; global sıralama gerekirse backend şart (Faz 4 adayı).
 - **Canlı çok oyunculu mod neden yok:** Sunucu ve bağlantı yönetimi ister; yayına çıkıp gerçek oyuncu görmeden bu yatırım yapılmayacak.
+
+## 2026-12-28 — Faz 3 inşasında alınan kararlar
+
+- **Günün Nöbeti'ne başlamak resmi hakkı kullanır.** Yarıda bırakılırsa o gün "yarıda kaldı" yazılır, seri yine sayılır, sonraki denemeler antrenmandır. Neden: resmi deneme tur bitince kaydedilirse oyuncu kötü giden turu yenileyip aynı geceyi tekrar oynayabiliyordu.
+- **Numaralandırma 28 Aralık 2026 = #1.** Neden: ilk tasarımdaki 29 Aralık başlangıcı, oyunun yazıldığı gece "#0" gösteriyordu.
+- **İstasyon doluyken sırası gelen incident atlanır**, ertelenmez. Neden: gecenin senaryosu oyuncudan bağımsız kalsın; iki oyuncu aynı seed'de aynı alarmları görsün.
+- **Profil her yazmada depodan yeniden okunur.** Neden: iki sekme açıkken biri diğerinin ilerlemesini siliyordu.
+- **Kendi linkini yenmek rozet kazandırmaz.** Tarayıcı ürettiği son 30 linki hatırlar.
+- **Denge (zincirleme arıza dahil):** spawn 4 / 3.4 / 2.9 / 2.4 / 2.1 / 1.9 / 1.8 / 1.7 sn; süre 14 / 13.5 / 13 / 11.5 / 10.5 / 9.5 / 9 / 8.5 sn. Simülasyonda 1.2 sn'de okuyan bot %49 kazanıyor; 2.0 sn'de okuyan hiç kazanamıyor ve çoğunlukla 04:00–06:00 arasında bitiyor. Eşik dik; gerçek oyunculardan sonra ayarlanacak.

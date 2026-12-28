@@ -29,9 +29,9 @@ Bulunamayanlar: Fable 5.2'nin Opus 5.6'yı yönettiği bir ölçüm yok. Resmi b
       Bitti: `npm test` ve `npm run build` yeşil.
 - [x] **2. Doğrulama** — tarayıcıda masaüstü ve mobil genişlikte baştan sona bir tur; temiz context'li Opus review.
       Bitti: oyun başlıyor, kazanılıyor, kaybediliyor, skor kopyalanıyor; review bulguları kapatıldı.
-- [ ] **3. Faz 2: Ofis** (`faz-2` branch) — karakter, hareket, üç ekip, rol seçimi, kahve. Tasarım: `docs/game-design-faz-2.md`.
+- [x] **3. Faz 2: Ofis** (`faz-2` branch) — karakter, hareket, üç ekip, rol seçimi, kahve. Tasarım: `docs/game-design-faz-2.md`.
       Bitti: test ve build yeşil, masaüstü ve mobil genişlikte tam tur oynanıyor, review bulguları kapalı.
-- [ ] **4. Faz 3: Kapışma** — Günün Nöbeti, meydan okuma linki, unvan ve rozetler, ses, paylaşım kartı, zincirleme arıza. Tasarım: `docs/game-design-faz-3.md`.
+- [x] **4. Faz 3: Kapışma** — Günün Nöbeti, meydan okuma linki, unvan ve rozetler, ses, paylaşım kartı, zincirleme arıza. Tasarım: `docs/game-design-faz-3.md`.
       Bitti: aynı ölçüt; ayrıca bir meydan okuma linki ikinci bir tarayıcı profilinde açılıp oynanıyor.
 - [ ] **5. Yayın** — GitHub repo ve Pages. Repo adı ve public/private kararı Oğuzhan'da; onay olmadan hiçbir şey gönderilmez.
       Bitti: link telefonda açılıyor.
