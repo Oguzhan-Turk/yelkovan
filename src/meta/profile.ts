@@ -1,7 +1,7 @@
 import { TEAMS, type Run, type Team } from '../engine';
 import { BADGES, newBadges, type BadgeContext } from './badges';
-import { cleanName, compareRuns, type Challenge, type Verdict } from './challenge';
-import { currentStreak, dailySeed, recordDaily, type DailyRecord } from './daily';
+import { challengeId, cleanName, compareRuns, type Challenge, type Verdict } from './challenge';
+import { currentStreak, dailySeed, dailyStatus, startDaily, type DailyRecord } from './daily';
 import { titleFor, type Title } from './titles';
 
 /** Everything remembered in the browser between shifts. */
@@ -15,9 +15,12 @@ export interface Profile {
   readonly wonRoles: readonly Team[];
   readonly badges: readonly string[];
   readonly daily: DailyRecord | null;
+  /** Ids of the latest challenge links made here, to recognise the player's own. */
+  readonly sentLinks: readonly string[];
 }
 
 const PROFILE_VERSION = 3;
+const MAX_SENT_LINKS = 30;
 
 export const NEW_PROFILE: Profile = {
   role: 'backend',
@@ -28,6 +31,7 @@ export const NEW_PROFILE: Profile = {
   wonRoles: [],
   badges: [],
   daily: null,
+  sentLinks: [],
 };
 
 /** What phase 2 stored: one best score and the last role, as plain strings. */
@@ -76,8 +80,11 @@ export function parseProfile(raw: string | null, phase2: Phase2Data): Profile {
     badges: BADGES.map((b) => b.id).filter((id) => list(data.badges).includes(id)),
     daily:
       daily && Number.isSafeInteger(daily.day)
-        ? { day: Number(daily.day), streak: Math.max(1, toCount(daily.streak)), score: toCount(daily.score) }
+        ? { day: Number(daily.day), streak: Math.max(1, toCount(daily.streak)), score: daily.score === null ? null : toCount(daily.score) }
         : null,
+    sentLinks: list(data.sentLinks)
+      .filter((id): id is string => typeof id === 'string' && /^[0-9a-z]{7}$/.test(id))
+      .slice(-MAX_SENT_LINKS),
   };
 }
 
@@ -99,10 +106,35 @@ export function challengeSetup(rival: Challenge, today: number): ShiftSetup {
   return { seed: rival.seed, day: rival.day, today, rival };
 }
 
+/** A shift in progress. `official` was settled the moment it started. */
+export interface StartedShift extends ShiftSetup {
+  readonly official: boolean;
+}
+
+/**
+ * Books the start of a shift. Starting today's night, also through a friend's link, uses
+ * up the official attempt right away: a reload must not buy a second look at it.
+ */
+export function beginShift(profile: Profile, setup: ShiftSetup, role: Team): { profile: Profile; shift: StartedShift } {
+  const official = setup.day === setup.today && dailyStatus(profile.daily, setup.today) === 'open';
+  return {
+    profile: { ...profile, role, daily: official ? startDaily(profile.daily, setup.today) : profile.daily },
+    shift: { ...setup, official },
+  };
+}
+
+export function rememberLink(profile: Profile, challenge: Challenge): Profile {
+  const id = challengeId(challenge);
+  return { ...profile, sentLinks: [...profile.sentLinks.filter((l) => l !== id), id].slice(-MAX_SENT_LINKS) };
+}
+
+export function isOwnLink(profile: Profile, challenge: Challenge): boolean {
+  return profile.sentLinks.includes(challengeId(challenge));
+}
+
 export interface ShiftResult {
   readonly profile: Profile;
   readonly title: Title;
-  readonly official: boolean;
   /** Record of this role before the shift. */
   readonly previousRecord: number;
   readonly isRecord: boolean;
@@ -111,18 +143,20 @@ export interface ShiftResult {
 }
 
 /** Books a finished shift into the profile. */
-export function finishShift(profile: Profile, run: Run, setup: ShiftSetup): ShiftResult {
-  // Today's night counts as the daily however it was opened, also through a friend's link.
-  const recorded = setup.day !== null && setup.day === setup.today ? recordDaily(profile.daily, setup.day, run.score) : null;
-  const daily = recorded ?? profile.daily;
+export function finishShift(profile: Profile, run: Run, shift: StartedShift): ShiftResult {
+  const { daily: last } = profile;
+  // Fills in the attempt booked at the start, unless another tab is already a day further.
+  const daily = shift.official && last?.day === shift.day ? { ...last, score: last.score ?? run.score } : last;
   const previousRecord = profile.records[run.role];
   const wonRoles = TEAMS.filter((t) => profile.wonRoles.includes(t) || (run.won && t === run.role));
-  const verdict = setup.rival && compareRuns(run.score, setup.rival.score);
+  const verdict = shift.rival && compareRuns(run.score, shift.rival.score);
   const context: BadgeContext = {
-    run, wonRoles, verdict,
+    run, wonRoles,
+    // Nobody earns a badge for beating themselves.
+    verdict: shift.rival && isOwnLink(profile, shift.rival) ? null : verdict,
     runs: profile.runs + 1,
-    streak: currentStreak(daily, setup.today),
-    official: recorded !== null,
+    streak: currentStreak(daily, shift.today),
+    official: shift.official,
   };
   const earned = newBadges(profile.badges, context);
   return {
@@ -135,7 +169,6 @@ export function finishShift(profile: Profile, run: Run, setup: ShiftSetup): Shif
       badges: [...profile.badges, ...earned.map((b) => b.id)],
     },
     title: titleFor(run),
-    official: context.official,
     previousRecord,
     isRecord: run.score > previousRecord,
     newBadges: earned,

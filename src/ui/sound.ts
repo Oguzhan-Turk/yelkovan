@@ -44,19 +44,22 @@ const MASTER_VOLUME = 0.16;
 
 /**
  * Synthesised sound. The audio context is only created inside a user gesture, as
- * browsers demand, and every step may fail: then the game is simply silent.
+ * browsers demand, and every step may fail: then the game is simply silent. Phones pause
+ * audio for calls and the lock screen, so it is woken up again on return and on any tap.
  */
 export function createSound(
-  gestures: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
+  gestures: Pick<EventTarget, 'addEventListener'>,
+  page: Pick<EventTarget, 'addEventListener'>,
   createContext: () => AudioContext,
   startMuted: boolean,
 ): Sound {
   let muted = startMuted;
   let context: AudioContext | null = null;
   let output: AudioNode | null = null;
-  const unlockEvents = ['pointerdown', 'pointerup', 'keydown'] as const;
+  let broken = false;
 
   function unlock(): void {
+    if (broken) return;
     try {
       if (!context) {
         context = createContext();
@@ -65,20 +68,20 @@ export function createSound(
         master.connect(context.destination);
         output = master;
       }
-      // Some browsers only accept the end of a tap, so keep trying until it runs.
-      if (context.state === 'running') stopListening();
-      else context.resume().catch(() => {});
+      wake();
     } catch {
-      output = null;
-      stopListening();
+      broken = true;
     }
   }
 
-  function stopListening(): void {
-    for (const type of unlockEvents) gestures.removeEventListener(type, unlock, true);
+  function wake(): void {
+    // Refused without a gesture on some browsers; the next tap tries again.
+    if (context && context.state !== 'running') context.resume().catch(() => {});
   }
 
-  for (const type of unlockEvents) gestures.addEventListener(type, unlock, true);
+  // Some browsers accept only the end of a tap as a gesture, hence both.
+  for (const type of ['pointerdown', 'pointerup', 'keydown']) gestures.addEventListener(type, unlock, true);
+  page.addEventListener('visibilitychange', wake);
 
   function playNote(audio: AudioContext, target: AudioNode, note: Note): void {
     const { freq, to = freq, at, length, wave = 'sine', volume = 1 } = note;

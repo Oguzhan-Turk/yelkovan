@@ -21,7 +21,7 @@ export interface Challenge {
 
 export type Decoded =
   | { readonly status: 'ok'; readonly challenge: Challenge }
-  /** No challenge in the link at all. */
+  /** No fragment at all. */
   | { readonly status: 'none' }
   /** Made by another version of the game. */
   | { readonly status: 'version' }
@@ -34,7 +34,13 @@ const MAX_SCORE = 1_000_000;
 
 /** Makes a nickname safe to show: one line, no invisible or direction-changing characters. */
 export function cleanName(raw: string): string {
-  const visible = raw.normalize('NFC').replace(/\s+/g, ' ').replace(/[\p{C}\p{M}]/gu, '').trim();
+  // U+2800 is an empty braille cell: officially a symbol, visibly nothing.
+  const visible = raw
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .replace(/[\p{C}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/gu, '')
+    .replace(/ +/g, ' ')
+    .trim();
   // By code point, so an emoji is never cut in half.
   return [...visible].slice(0, MAX_NAME_LENGTH).join('').trim();
 }
@@ -61,11 +67,20 @@ export function encodeChallenge(c: Challenge): string {
   return `m${VERSION}.${payload}.${checksum(payload)}`;
 }
 
-/** Reads a URL fragment, with or without '#'. Never throws, whatever is in there. */
+/** Identifies one exact link, to recognise it later. */
+export function challengeId(challenge: Challenge): string {
+  return encodeChallenge(challenge).split('.')[2]!;
+}
+
+/**
+ * Reads a URL fragment, with or without '#'. Never throws, whatever is in there. The game
+ * uses fragments for nothing else, so one it cannot read is a damaged link.
+ */
 export function decodeChallenge(fragment: string): Decoded {
   const text = fragment.replace(/^#/, '');
+  if (text === '') return { status: 'none' };
   const version = /^m(\d{1,4})\./.exec(text);
-  if (!version) return { status: 'none' };
+  if (!version) return { status: 'broken' };
   if (Number(version[1]) !== VERSION) return { status: 'version' };
   if (text.length > MAX_FRAGMENT_LENGTH) return { status: 'broken' };
   // Whatever a chat app glued to the end of the link, like a full stop, is ignored.

@@ -3,10 +3,13 @@ import { TEAMS, World, summarizeRun, type Action, type Outcome, type Result, typ
 import { playBot, REFERENCE_BOT } from '../engine/bot';
 import { BADGES, newBadges, type BadgeContext } from './badges';
 import {
-  challengeFrom, cleanName, compareRuns, decodeChallenge, encodeChallenge, rivalScoreAt, type Challenge,
+  challengeFrom, challengeId, cleanName, compareRuns, decodeChallenge, encodeChallenge, rivalScoreAt, type Challenge,
 } from './challenge';
-import { currentStreak, dailySeed, dayNumber, hash32, recordDaily } from './daily';
-import { NEW_PROFILE, challengeSetup, dailySetup, finishShift, parseProfile, serializeProfile, type Profile } from './profile';
+import { currentStreak, dailySeed, dailyStatus, dayNumber, hash32, startDaily } from './daily';
+import {
+  NEW_PROFILE, beginShift, challengeSetup, dailySetup, finishShift, isOwnLink, parseProfile, rememberLink, serializeProfile,
+  type Profile, type ShiftSetup,
+} from './profile';
 import { TITLES, titleById, titleFor, type TitleId } from './titles';
 
 const at = (iso: string) => dayNumber(Date.parse(iso));
@@ -34,30 +37,48 @@ const makeRun = (over: Partial<Run>): Run => ({
 });
 
 describe('daily shift', () => {
-  it('starts with #1 on 29 December 2026 and turns at midnight in Türkiye', () => {
-    expect(at('2026-12-28T20:59:59Z')).toBe(0);
-    expect(at('2026-12-28T21:00:00Z')).toBe(1);
-    expect(at('2026-12-29T20:59:59Z')).toBe(1);
-    expect(at('2026-12-29T21:00:00Z')).toBe(2);
-    expect(at('2027-01-09T09:00:00Z')).toBe(12);
+  it('starts with #1 on 28 December 2026 and turns at midnight in Türkiye', () => {
+    expect(at('2026-12-27T20:59:59Z')).toBe(0);
+    expect(at('2026-12-27T21:00:00Z')).toBe(1);
+    expect(at('2026-12-28T20:59:59Z')).toBe(1);
+    expect(at('2026-12-28T21:00:00Z')).toBe(2);
+    expect(at('2027-01-08T09:00:00Z')).toBe(12);
+  });
+
+  it('gives every earlier date a number and a seed of its own', () => {
+    expect(at('2026-12-25T12:00:00Z')).toBe(-2);
+    expect(at('1970-01-01T00:00:00Z')).toBeLessThan(-20_000);
   });
 
   it('has its own fixed seed per day', () => {
-    const seeds = Array.from({ length: 1000 }, (_, i) => dailySeed(i));
+    const seeds = Array.from({ length: 1000 }, (_, i) => dailySeed(i - 500));
     expect(new Set(seeds).size).toBe(1000);
     // Pinned: a change here would give two versions of the game different nights on the same day.
     expect(dailySeed(1)).toBe(hash32('nobetci-gunluk-1'));
     expect(dailySeed(1)).toBe(3259014788);
   });
 
-  it('keeps the first result of a day and counts the streak', () => {
-    const one = recordDaily(null, 5, 100)!;
-    expect(one).toEqual({ day: 5, streak: 1, score: 100 });
-    expect(recordDaily(one, 5, 999)).toBeNull();
-    expect(recordDaily(one, 4, 999)).toBeNull();
-    const two = recordDaily(one, 6, 50)!;
-    expect(two.streak).toBe(2);
-    expect(recordDaily(two, 8, 50)!.streak).toBe(1);
+  it('uses up the official attempt at the start and counts the streak', () => {
+    const one = startDaily(null, 5);
+    expect(one).toEqual({ day: 5, streak: 1, score: null });
+    expect(startDaily(one, 6).streak).toBe(2);
+    expect(startDaily(one, 7).streak).toBe(1);
+  });
+
+  it('knows whether today is open, played or abandoned', () => {
+    expect(dailyStatus(null, 5)).toBe('open');
+    expect(dailyStatus({ day: 4, streak: 1, score: 10 }, 5)).toBe('open');
+    expect(dailyStatus({ day: 5, streak: 1, score: 0 }, 5)).toBe('played');
+    expect(dailyStatus({ day: 5, streak: 1, score: null }, 5)).toBe('abandoned');
+  });
+
+  it('ignores a record from the future: the clock was ahead, or storage is damaged', () => {
+    for (const day of [6, 400, Number.MAX_SAFE_INTEGER]) {
+      const last = { day, streak: 9, score: 10 };
+      expect(dailyStatus(last, 5)).toBe('open');
+      expect(currentStreak(last, 5)).toBe(0);
+      expect(startDaily(last, 5)).toEqual({ day: 5, streak: 1, score: null });
+    }
   });
 
   it('shows a streak until a whole day is missed', () => {
@@ -107,15 +128,16 @@ describe('challenge link', () => {
     }
   });
 
-  it('tells foreign fragments and other versions apart', () => {
-    for (const none of ['', '#', '#hakkinda', '#m', '#mx.a.b', '#1.2.3']) expect(decodeChallenge(none)).toEqual({ status: 'none' });
+  it('tells no link, damaged links and other versions apart', () => {
+    for (const none of ['', '#']) expect(decodeChallenge(none)).toEqual({ status: 'none' });
+    for (const bad of ['#hakkinda', '#m', '#m1', '#m1WzMy', '#mx.a.b', '#1.2.3']) expect(decodeChallenge(bad)).toEqual({ status: 'broken' });
     expect(decodeChallenge(forge(fields(), 2))).toEqual({ status: 'version' });
     expect(decodeChallenge('#m0.eski.link')).toEqual({ status: 'version' });
   });
 
   it('rejects every truncation and every single-character change', () => {
     const link = encodeChallenge(challenge);
-    for (let i = 3; i < link.length; i++) expect(decodeChallenge(link.slice(0, i)).status).toBe('broken');
+    for (let i = 1; i < link.length; i++) expect(decodeChallenge(link.slice(0, i)).status).toBe('broken');
     for (let i = 3; i < link.length; i++) {
       const swapped = link[i] === 'A' ? 'B' : 'A';
       expect(decodeChallenge(link.slice(0, i) + swapped + link.slice(i + 1)).status, `at ${i}`).toBe('broken');
@@ -150,6 +172,11 @@ describe('challenge link', () => {
     expect(cleanName('Z\u0351\u0352\u0353algo')).toBe('Zalgo');
     expect([...cleanName('🚨'.repeat(20))]).toHaveLength(12);
     expect(cleanName(' \t ')).toBe('');
+    // Characters that are valid but show nothing: Hangul fillers, empty braille, joiners
+    for (const blank of ['\u3164', '\u2800\u2800', '\u115F\u1160', '\uFFA0', '\u200D\uFE0F', '\u3164 \u2800 \u3164']) {
+      expect(cleanName(blank)).toBe('');
+    }
+    expect(cleanName('Ay\u3164şe \u2800 Nur')).toBe('Ayşe Nur');
     // Markup is left as it is: it is shown as text, never parsed.
     expect(cleanName('<img src=x>')).toBe('<img src=x>');
     const forged = decodeChallenge(forge(fields({ 3: 'x'.repeat(300) })));
@@ -284,11 +311,14 @@ describe('profile', () => {
   const used: Profile = {
     role: 'mobile', nickname: 'Ayşe', muted: true, runs: 12, records: { backend: 1, frontend: 2, mobile: 3 },
     wonRoles: ['mobile'], badges: ['ilk-sabah'], daily: { day: 4, streak: 2, score: 900 },
+    sentLinks: ['0tjgbhd'],
   };
 
   it('survives being stored', () => {
     expect(parseProfile(serializeProfile(used), noPhase2)).toEqual(used);
     expect(parseProfile(serializeProfile(NEW_PROFILE), noPhase2)).toEqual(NEW_PROFILE);
+    const abandoned = { ...used, daily: { day: 4, streak: 2, score: null } };
+    expect(parseProfile(serializeProfile(abandoned), noPhase2)).toEqual(abandoned);
   });
 
   it('carries phase 2 data over', () => {
@@ -305,43 +335,91 @@ describe('profile', () => {
     const damaged = {
       version: 3, role: 7, nickname: { a: 1 }, muted: 'yes', runs: -4, records: { backend: 'x', frontend: 500, mobile: 1e400 },
       wonRoles: 'mobile', badges: ['ilk-sabah', 'hayali', 5, 'ilk-sabah'], daily: { day: 'dün' },
+      sentLinks: ['0tjgbhd', 5, '<b>', 'UPPERCA'],
     };
     expect(parseProfile(JSON.stringify(damaged), noPhase2)).toEqual({
-      ...NEW_PROFILE, records: { backend: 0, frontend: 500, mobile: 0 }, badges: ['ilk-sabah'],
+      ...NEW_PROFILE, records: { backend: 0, frontend: 500, mobile: 0 }, badges: ['ilk-sabah'], sentLinks: ['0tjgbhd'],
     });
   });
 });
 
-describe('finishing a shift', () => {
+describe('a shift from start to finish', () => {
   const run = makeRun({ role: 'mobile', score: 5000, won: true, results: times(5, {}) });
+  const free: ShiftSetup = { seed: 1, day: null, today: 3, rival: null };
+  const rivalOn = (day: number, over: Partial<Challenge> = {}): Challenge => ({
+    seed: dailySeed(day), day, role: 'backend', name: '', score: 4000, clockMinutes: 200, uptime: 98_960,
+    hourlyScores: Array<number>(8).fill(4000), title: null, ...over,
+  });
+  /** Plays a whole shift against the profile. */
+  const play = (profile: Profile, setup: ShiftSetup, result = run) => {
+    const begun = beginShift(profile, setup, result.role);
+    return { official: begun.shift.official, ...finishShift(begun.profile, result, begun.shift) };
+  };
 
   it('makes the first daily attempt official and the next ones practice', () => {
-    const first = finishShift(NEW_PROFILE, run, dailySetup(3));
+    const first = play(NEW_PROFILE, dailySetup(3));
     expect(first.official).toBe(true);
     expect(first.profile.daily).toEqual({ day: 3, streak: 1, score: 5000 });
-    const second = finishShift(first.profile, { ...run, score: 9000 }, dailySetup(3));
+    const second = play(first.profile, dailySetup(3), { ...run, score: 9000 });
     expect(second.official).toBe(false);
     expect(second.profile.daily).toEqual(first.profile.daily);
     expect(second.profile.records.mobile).toBe(9000);
-    expect(finishShift(second.profile, run, dailySetup(4)).profile.daily!.streak).toBe(2);
+    expect(play(second.profile, dailySetup(4)).profile.daily).toEqual({ day: 4, streak: 2, score: 5000 });
+  });
+
+  it('leaves an abandoned daily behind when the page is closed mid-shift', () => {
+    const { profile } = beginShift(NEW_PROFILE, dailySetup(3), 'mobile');
+    expect(dailyStatus(profile.daily, 3)).toBe('abandoned');
+    const again = play(profile, dailySetup(3));
+    expect(again.official).toBe(false);
+    expect(again.newBadges.map((b) => b.id)).not.toContain('yoklama');
+    expect(dailyStatus(again.profile.daily, 3)).toBe('abandoned');
+    // The day still counts for the streak.
+    expect(play(again.profile, dailySetup(4)).profile.daily!.streak).toBe(2);
+  });
+
+  it('does not touch a newer day when a shift ends after midnight', () => {
+    const { profile, shift } = beginShift(NEW_PROFILE, dailySetup(3), 'mobile');
+    const nextDay = beginShift(profile, dailySetup(4), 'mobile').profile;
+    expect(finishShift(nextDay, run, shift).profile.daily).toEqual({ day: 4, streak: 2, score: null });
   });
 
   it('counts today’s night as the daily through a link too, but not an old one', () => {
-    const rival = (day: number): Challenge => ({
-      seed: dailySeed(day), day, role: 'backend', name: '', score: 4000, clockMinutes: 200, uptime: 98_960,
-      hourlyScores: Array<number>(8).fill(4000), title: null,
-    });
-    const today = finishShift(NEW_PROFILE, run, challengeSetup(rival(3), 3));
-    expect(today).toMatchObject({ official: true, verdict: 'win' });
-    expect(finishShift(NEW_PROFILE, run, challengeSetup(rival(2), 3)).official).toBe(false);
+    expect(play(NEW_PROFILE, challengeSetup(rivalOn(3), 3))).toMatchObject({ official: true, verdict: 'win' });
+    expect(play(NEW_PROFILE, challengeSetup(rivalOn(2), 3)).official).toBe(false);
+    expect(beginShift(NEW_PROFILE, free, 'mobile').profile.daily).toBeNull();
+  });
+
+  it('gives no challenge badges for beating your own link', () => {
+    const mine = rivalOn(2, { name: 'Ben' });
+    const sender = rememberLink(NEW_PROFILE, mine);
+    expect(isOwnLink(sender, mine)).toBe(true);
+    expect(isOwnLink(sender, rivalOn(2, { name: 'Ayşe' }))).toBe(false);
+    const own = play(sender, challengeSetup(mine, 3));
+    expect(own.verdict).toBe('win');
+    const ids = own.newBadges.map((b) => b.id);
+    expect(ids).not.toContain('kapisma');
+    expect(ids).not.toContain('davet');
+    const theirs = play(NEW_PROFILE, challengeSetup(mine, 3)).newBadges.map((b) => b.id);
+    expect(theirs).toEqual(expect.arrayContaining(['kapisma', 'davet']));
+  });
+
+  it('remembers the latest 30 links, each once, and recognises them after decoding', () => {
+    let profile = NEW_PROFILE;
+    for (let i = 0; i < 40; i++) profile = rememberLink(profile, rivalOn(i));
+    profile = rememberLink(profile, rivalOn(39));
+    expect(profile.sentLinks).toHaveLength(30);
+    expect(isOwnLink(profile, rivalOn(0))).toBe(false);
+    const decoded = decodeChallenge(encodeChallenge(rivalOn(39)));
+    expect(decoded.status === 'ok' && isOwnLink(profile, decoded.challenge)).toBe(true);
+    expect(challengeId(rivalOn(39))).toMatch(/^[0-9a-z]{7}$/);
   });
 
   it('keeps records per role and reports the one before', () => {
-    const free = { seed: 1, day: null, today: 3, rival: null };
-    const first = finishShift(NEW_PROFILE, run, free);
+    const first = play(NEW_PROFILE, free);
     expect(first).toMatchObject({ isRecord: true, previousRecord: 0, official: false, verdict: null });
     expect(first.profile.records).toEqual({ backend: 0, frontend: 0, mobile: 5000 });
-    const worse = finishShift(first.profile, { ...run, score: 4000 }, free);
+    const worse = play(first.profile, free, { ...run, score: 4000 });
     expect(worse).toMatchObject({ isRecord: false, previousRecord: 5000 });
     expect(worse.profile.records.mobile).toBe(5000);
     expect(worse.profile.runs).toBe(2);

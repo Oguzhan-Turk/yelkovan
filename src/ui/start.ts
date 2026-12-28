@@ -1,10 +1,10 @@
 import type { Team } from '../engine';
 import { BADGES } from '../meta/badges';
 import type { Challenge } from '../meta/challenge';
-import { currentStreak } from '../meta/daily';
-import type { Profile } from '../meta/profile';
+import { currentStreak, dailyStatus } from '../meta/daily';
+import { isOwnLink, type Profile } from '../meta/profile';
 import { titleById } from '../meta/titles';
-import { h, ignoreOngoingPress } from './dom';
+import { h } from './dom';
 import { clockDative, formatScore, rivalName } from './format';
 import { bigButton, howToPlay, portrait, rolePicker } from './parts';
 import { TEAM_INFO } from './teams';
@@ -21,22 +21,20 @@ export function showStart(
   { onDaily, onFree }: StartActions,
 ): void {
   let role = profile.role;
-  const listeners = new AbortController();
-  ignoreOngoingPress(listeners.signal);
-  const leave = (action: (role: Team) => void) => () => {
-    listeners.abort();
-    action(role);
-  };
 
-  const played = profile.daily?.day === today ? profile.daily : null;
+  const status = dailyStatus(profile.daily, today);
   const daily = bigButton(
     'btn--primary',
     `Günün Nöbeti #${today}`,
-    played ? `Resmi skorun ${formatScore(played.score)}. Artık antrenman.` : 'Herkes aynı gecede. İlk deneme resmi.',
+    {
+      open: 'Tek resmi hak. Yarıda bırakmak da sayılır.',
+      played: `Resmi skorun ${formatScore(profile.daily?.score ?? 0)}. Artık antrenman.`,
+      abandoned: 'Resmi nöbet yarıda kaldı. Artık antrenman.',
+    }[status],
   );
   const free = h('button', { type: 'button', class: 'btn' }, 'Serbest nöbet');
-  daily.addEventListener('click', leave(onDaily));
-  free.addEventListener('click', leave(onFree));
+  daily.addEventListener('click', () => onDaily(role));
+  free.addEventListener('click', () => onFree(role));
   const streak = currentStreak(profile.daily, today);
 
   const rules = [
@@ -62,7 +60,7 @@ export function showStart(
         'div',
         { class: 'start__cta' },
         ...(streak > 0
-          ? [h('p', { class: 'streak' }, `${streak} günlük seri${played ? '' : '. Bugün de oynarsan sürer.'}`)]
+          ? [h('p', { class: 'streak' }, `${streak} günlük seri${status === 'open' ? '. Bugün de oynarsan sürer.' : ''}`)]
           : []),
         daily,
         free,
@@ -111,12 +109,20 @@ export function showWelcome(
   let role = profile.role;
   const { role: rivalRole, color } = TEAM_INFO[rival.role];
   const name = rivalName(rival.name);
-  const isDaily = rival.day === today && (profile.daily === null || profile.daily.day < today);
+  const own = isOwnLink(profile, rival);
+  const note =
+    rival.day === today
+      ? {
+          open: `Günün Nöbeti #${today}. Bu deneme resmi sayılır.`,
+          played: `Günün Nöbeti #${today}. Resmi skorun var, bu antrenman.`,
+          abandoned: `Günün Nöbeti #${today}. Resmi hakkın yarıda kaldı, bu antrenman.`,
+        }[dailyStatus(profile.daily, today)]
+      : 'Aynı gece, aynı alarmlar.';
 
   const accept = bigButton(
     'btn--primary',
-    'Kapış',
-    isDaily ? `Günün Nöbeti #${today}: bu deneme resmi sayılır.` : 'Aynı gece, aynı alarmlar.',
+    own ? 'Kendinle kapış' : 'Kapış',
+    note,
   );
   accept.addEventListener('click', () => onAccept(role));
   const home = h('button', { type: 'button', class: 'btn btn--quiet' }, 'Ana ekrana git');
@@ -133,13 +139,14 @@ export function showWelcome(
         h(
           'div',
           {},
-          h('h1', {}, `${name} sana meydan okudu`),
+          h('h1', {}, own ? 'Bu senin linkin' : `${name} sana meydan okudu`),
+          ...(own ? [h('p', {}, 'Rakibine gönder, sıra onda. Kendini yenmek rozet kazandırmaz.')] : []),
           h(
             'p',
             {},
             `${name} (${rivalRole}) ${clockDative(rival.clockMinutes)} kadar dayandı, `,
             h('strong', { class: 'num' }, `${formatScore(rival.score)} puan`),
-            '. Aynı nöbet, sıra sende.',
+            own ? '.' : '. Aynı nöbet, sıra sende.',
           ),
           ...(rival.title ? [h('p', { class: 'rival-card__title' }, `Unvanı: ${titleById(rival.title).name}`)] : []),
         ),

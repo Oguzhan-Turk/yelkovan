@@ -25,17 +25,11 @@ function playNight(seed: number, style: Style) {
 }
 
 describe('night script', () => {
-  it('is the same for an idle, a clumsy and a perfect player, before and after playing', () => {
+  it('is what idle, clumsy and perfect players all get: every regular incident is an entry of a script written without them', () => {
     for (const seed of SEEDS.slice(0, 10)) {
-      const fresh = createScript(seed, STATIONS, endless);
-      for (const style of [idle, clumsy, perfect]) expect(playNight(seed, style).script).toEqual(fresh);
-    }
-  });
-
-  it('is what players actually get: every regular incident is a script entry, on time and in order', () => {
-    for (const seed of SEEDS.slice(0, 10)) {
+      const script = createScript(seed, STATIONS, endless);
       for (const style of [idle, clumsy, perfect]) {
-        const { script, seen } = playNight(seed, style);
+        const { seen } = playNight(seed, style);
         let cursor = -1;
         for (const { at, incident } of seen.filter((s) => !s.incident.chain)) {
           const index = script.entries.findIndex(
@@ -50,7 +44,8 @@ describe('night script', () => {
   });
 
   it('gives a perfect player every single entry, at the station it names', () => {
-    const { script, seen } = playNight(5, perfect);
+    const { seen } = playNight(5, perfect);
+    const script = createScript(5, STATIONS, endless);
     const regular = seen.filter((s) => !s.incident.chain).map((s) => [s.incident.alarm, s.incident.station]);
     expect(regular).toEqual(script.entries.map((e) => [e.alarm, e.station]));
   });

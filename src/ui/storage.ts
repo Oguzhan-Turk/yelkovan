@@ -4,25 +4,47 @@ const PROFILE_KEY = 'nobetci.profile';
 /** Phase 2 keys. Left in place, so going back to the older version loses nothing. */
 const PHASE2 = { best: 'nobetci.ofis.best', role: 'nobetci.ofis.role' } as const;
 
-/** Storage can be blocked (private mode, embedded page); the game works without it. */
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+export interface ProfileStore {
+  /** The profile as it is right now, including what other tabs have written. */
+  load(): Profile;
+  /** Changes the current profile, never an older copy, so tabs cannot undo each other. */
+  update(change: (current: Profile) => Profile): void;
 }
 
-export function loadProfile(): Profile {
-  return parseProfile(read(PROFILE_KEY), { best: read(PHASE2.best), role: read(PHASE2.role) });
+/**
+ * Storage can be blocked or full (private mode, embedded page). From the first failure
+ * on the profile lives in memory only, and the game works without being remembered.
+ */
+export function createProfileStore(storage: () => Pick<Storage, 'getItem' | 'setItem'>): ProfileStore {
+  let inMemory: Profile | null = null;
+
+  function load(): Profile {
+    if (inMemory) return inMemory;
+    try {
+      const store = storage();
+      return parseProfile(store.getItem(PROFILE_KEY), { best: store.getItem(PHASE2.best), role: store.getItem(PHASE2.role) });
+    } catch {
+      return (inMemory = parseProfile(null, { best: null, role: null }));
+    }
+  }
+
+  return {
+    load,
+    update(change) {
+      const next = change(load());
+      try {
+        if (!inMemory) storage().setItem(PROFILE_KEY, serializeProfile(next));
+      } catch {
+        inMemory = next;
+      }
+      if (inMemory) inMemory = next;
+    },
+  };
 }
 
-export function saveProfile(profile: Profile): void {
-  try {
-    localStorage.setItem(PROFILE_KEY, serializeProfile(profile));
-  } catch {
-    // Nothing to do: it is just not remembered.
-  }
+/** Whether a storage event from another tab concerns the profile. A null key means everything was cleared. */
+export function touchesProfile(event: StorageEvent): boolean {
+  return event.key === PROFILE_KEY || event.key === null;
 }
 
 /** `host` has to be the open dialog, if there is one: nothing outside it can be selected. */

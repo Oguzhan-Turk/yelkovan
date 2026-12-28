@@ -1,6 +1,6 @@
 import type { Run } from '../engine';
-import { challengeFrom, encodeChallenge, type Verdict } from '../meta/challenge';
-import type { ShiftResult, ShiftSetup } from '../meta/profile';
+import { challengeFrom, encodeChallenge, type Challenge, type Verdict } from '../meta/challenge';
+import type { ShiftResult, StartedShift } from '../meta/profile';
 import { titleById } from '../meta/titles';
 import { openChallengeDialog } from './challenge-dialog';
 import { h, lockUntilQuiet } from './dom';
@@ -24,17 +24,18 @@ export interface EndActions {
   readonly onRestart: () => void;
   readonly onHome: () => void;
   readonly onNickname: (name: string) => void;
+  readonly onLink: (challenge: Challenge) => void;
 }
 
 /** Returns a function that removes the screen's global listeners. */
 export function showEnd(
   root: HTMLElement,
-  { run, setup, result }: { run: Run; setup: ShiftSetup; result: ShiftResult },
-  { onRestart, onHome, onNickname }: EndActions,
+  { run, shift, result }: { run: Run; shift: StartedShift; result: ShiftResult },
+  { onRestart, onHome, onNickname, onLink }: EndActions,
 ): () => void {
   const listeners = new AbortController();
-  const { rival, day } = setup;
-  const { title, official, verdict } = result;
+  const { rival, day, official } = shift;
+  const { title, verdict } = result;
   const { role } = TEAM_INFO[run.role];
   const info = { run, day, official };
   const text = shareText({ ...info, title: title.name });
@@ -63,8 +64,10 @@ export function showEnd(
       nickname,
       text: challengeText(run),
       createLink: (name) => {
+        const mine = challengeFrom(run, title.id, name, day);
+        onLink(mine);
         const url = new URL(location.href);
-        url.hash = encodeChallenge(challengeFrom(run, title.id, name, day));
+        url.hash = encodeChallenge(mine);
         return url.href;
       },
       onNickname: (name) => {
@@ -108,9 +111,11 @@ export function showEnd(
     'keydown',
     (e) => {
       if (mainButtons.inert || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      // Leave typing, the dialog and buttons that have focus alone.
+      // Not behind an open dialog, wherever the browser says the focus is.
+      if (document.querySelector('dialog[open]')) return;
+      // Leave the text field and buttons that have focus alone.
       const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest('dialog, input, textarea')) return;
+      if (target?.closest('textarea')) return;
       if (e.code === 'KeyR' || (e.key === 'Enter' && !target?.closest('button'))) onRestart();
     },
     { signal: listeners.signal },

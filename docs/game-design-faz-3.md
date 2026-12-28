@@ -25,8 +25,8 @@ Günün Nöbeti ve meydan okuma, iki oyuncunun aynı geceyi yaşamasına dayanı
 ## 2. Günün Nöbeti
 
 - Seed tarihten üretilir. Gün sınırı Türkiye saatine göre (UTC+3) gece yarısı; herkes aynı günü görür.
-- Numara: 29 Aralık 2026 = #1.
-- Günün ilk denemesi "resmi" sayılır ve saklanır; sonrakiler "antrenman" olarak işaretlenir ve resmi skoru değiştirmez.
+- Numara: 28 Aralık 2026 = #1. (Daha erken bir tarih gösteren cihaz saati 0, -1, … diye sayar; her günün kendi seed'i vardır.)
+- Günün ilk denemesi "resmi" sayılır ve saklanır; sonrakiler "antrenman" olarak işaretlenir ve resmi skoru değiştirmez. Resmi hak nöbet başladığı anda kullanılır: sayfa kapanır ya da yenilenirse o günün sonucu "yarıda kaldı" olur, gün seriye yine sayılır.
 - Seri: üst üste resmi nöbet oynanan gün sayısı. Başlangıç ekranında görünür.
 - Başlangıç ekranında iki giriş: **Günün Nöbeti** (birincil) ve **Serbest nöbet** (rastgele seed).
 - Paylaşım metni:

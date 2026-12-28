@@ -542,9 +542,24 @@ button {
 
 .hud__rival {
   grid-column: 1 / -1;
-  overflow: hidden;
+  display: flex;
+  gap: 8px;
   font: 600 13px/18px var(--mono);
   white-space: nowrap;
+}
+
+.hud__rival[hidden] {
+  display: none;
+}
+
+.hud__rival > * {
+  flex: none;
+}
+
+.hud__rival > .hud__rival-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 

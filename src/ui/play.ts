@@ -76,7 +76,10 @@ export function mountPlay(
   showMuted();
   mute.addEventListener('click', toggleMute);
 
-  const rivalLine = h('p', { class: 'hud__rival', hidden: rival === null });
+  const rivalWho = h('span', { class: 'hud__rival-name' });
+  const rivalScore = h('span');
+  const rivalGap = h('span', { class: 'hud__rival-gap' });
+  const rivalLine = h('p', { class: 'hud__rival', hidden: rival === null }, rivalWho, rivalScore, rivalGap);
 
   const canvas = h('canvas', {
     class: 'room__canvas',
@@ -276,9 +279,11 @@ export function mountPlay(
     const theirs = rivalScoreAt(them, game.elapsed, game.config.secondsPerHour);
     const lead = game.score - theirs;
     const fired = them.clockMinutes < game.config.hours.length * 60 && game.clockMinutes >= them.clockMinutes;
-    const state = fired ? ` (kovuldu, ${formatClock(them.clockMinutes)})` : '';
     const gap = lead === 0 ? 'başa baş' : lead > 0 ? `+${formatScore(lead)} öndesin` : `${formatScore(-lead)} geridesin`;
-    setText(rivalLine, `${rivalName(them.name)} ${formatScore(theirs)}${state} · ${gap}`);
+    // The name gives way on narrow screens; the score and the gap never do.
+    setText(rivalWho, `${rivalName(them.name)}${fired ? ' (kovuldu)' : ''}`);
+    setText(rivalScore, formatScore(theirs));
+    setText(rivalGap, gap);
     rivalLine.dataset.lead = lead >= 0 ? 'ahead' : 'behind';
   }
 
