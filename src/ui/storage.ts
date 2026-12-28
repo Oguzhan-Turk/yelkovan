@@ -1,21 +1,42 @@
-const BEST_KEY = 'nobetci.best';
+import { TEAMS, type Team } from '../engine';
+
+/** Phase 1 scores used other rules, so phase 2 keeps its own record. */
+const BEST_KEY = 'nobetci.ofis.best';
+const ROLE_KEY = 'nobetci.ofis.role';
 
 /** Storage can be blocked (private mode, embedded page); the game works without it. */
-export function loadBest(): number {
+function read(key: string): string | null {
   try {
-    const value = Number(localStorage.getItem(BEST_KEY));
-    return Number.isFinite(value) ? value : 0;
+    return localStorage.getItem(key);
   } catch {
-    return 0;
+    return null;
   }
 }
 
-export function saveBest(score: number): void {
+function write(key: string, value: string): void {
   try {
-    localStorage.setItem(BEST_KEY, String(score));
+    localStorage.setItem(key, value);
   } catch {
-    // Nothing to do: the score is just not remembered.
+    // Nothing to do: it is just not remembered.
   }
+}
+
+export function loadBest(): number {
+  const value = Number(read(BEST_KEY));
+  return Number.isFinite(value) ? value : 0;
+}
+
+export function saveBest(score: number): void {
+  write(BEST_KEY, String(score));
+}
+
+export function loadRole(): Team {
+  const saved = read(ROLE_KEY);
+  return TEAMS.find((t) => t === saved) ?? 'backend';
+}
+
+export function saveRole(role: Team): void {
+  write(ROLE_KEY, role);
 }
 
 export async function copyText(text: string): Promise<boolean> {

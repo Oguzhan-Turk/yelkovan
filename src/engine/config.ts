@@ -3,8 +3,8 @@ import type { Action } from './types';
 export interface HourConfig {
   /** Seconds between spawns. */
   readonly spawnInterval: number;
-  /** Seconds a card spawned in this hour stays alive. */
-  readonly cardDuration: number;
+  /** Seconds an incident that appears in this hour stays open. */
+  readonly incidentDuration: number;
   /** Alarm categories that start appearing in this hour. */
   readonly unlocks: readonly Action[];
 }
@@ -13,10 +13,11 @@ export interface GameConfig {
   readonly secondsPerHour: number;
   /** One entry per in-game hour; the length is the length of the shift. */
   readonly hours: readonly HourConfig[];
-  readonly maxCards: number;
-  /** Seconds before the very first card. */
+  /** Seconds before the very first incident. */
   readonly firstSpawnDelay: number;
   readonly misleading: { readonly fromHour: number; readonly chance: number };
+  /** Before this hour every clue is highlighted, whatever the role. */
+  readonly learningHours: number;
   /**
    * Uptime is counted in thousandths of a percent (100000 = %100.000), because
    * repeatedly subtracting 0.08 from a float would drift around the SLA line.
@@ -31,28 +32,47 @@ export interface GameConfig {
     readonly maxCombo: number;
     readonly speedBonus: number;
   };
+  readonly walk: {
+    /** Units per second at full energy. */
+    readonly speed: number;
+    /** Share of the speed left at zero energy. */
+    readonly tiredFactor: number;
+    /** How close to a station's front the character has to be to act. */
+    readonly reach: number;
+  };
+  readonly energy: {
+    /** Seconds from full to empty. */
+    readonly drainSeconds: number;
+    /** Seconds standing at the coffee machine for a refill. */
+    readonly coffeeSeconds: number;
+    readonly coffeeReach: number;
+    /** No refill above this level, otherwise standing there would brew forever. */
+    readonly refillBelow: number;
+  };
 }
 
 /** Every balance number in the game lives here. Tune after playtests. */
 export const CONFIG: GameConfig = {
   secondsPerHour: 30,
   hours: [
-    { spawnInterval: 3.2, cardDuration: 9, unlocks: ['restart', 'ignore'] },
-    { spawnInterval: 2.8, cardDuration: 8.5, unlocks: ['scale'] },
-    { spawnInterval: 2.5, cardDuration: 8, unlocks: ['rollback'] },
-    { spawnInterval: 2.2, cardDuration: 7.5, unlocks: [] },
-    { spawnInterval: 2, cardDuration: 7, unlocks: [] },
-    { spawnInterval: 1.9, cardDuration: 6.5, unlocks: [] },
-    { spawnInterval: 1.8, cardDuration: 6, unlocks: [] },
-    { spawnInterval: 1.65, cardDuration: 5.5, unlocks: [] },
+    { spawnInterval: 4, incidentDuration: 14, unlocks: ['restart', 'ignore'] },
+    { spawnInterval: 3.6, incidentDuration: 13.5, unlocks: ['scale'] },
+    { spawnInterval: 3.2, incidentDuration: 13, unlocks: ['rollback'] },
+    { spawnInterval: 2.8, incidentDuration: 12, unlocks: [] },
+    { spawnInterval: 2.5, incidentDuration: 11, unlocks: [] },
+    { spawnInterval: 2.3, incidentDuration: 10, unlocks: [] },
+    { spawnInterval: 2.1, incidentDuration: 9, unlocks: [] },
+    { spawnInterval: 1.95, incidentDuration: 8.5, unlocks: [] },
   ],
-  maxCards: 6,
-  firstSpawnDelay: 1,
+  firstSpawnDelay: 1.5,
   misleading: { fromHour: 3, chance: 0.5 },
+  learningHours: 1,
   uptime: {
     start: 100_000,
     sla: 99_000,
     cost: { wrong: 80, timeout: 120, needless: 50 },
   },
   score: { base: 100, maxCombo: 5, speedBonus: 50 },
+  walk: { speed: 38, tiredFactor: 0.6, reach: 12 },
+  energy: { drainSeconds: 75, coffeeSeconds: 1.2, coffeeReach: 10, refillBelow: 0.95 },
 };

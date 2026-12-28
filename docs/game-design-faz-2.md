@@ -81,18 +81,19 @@ Karakter hiçbir istasyonun yanında değilken panel, aktif incident'ların kıs
 
 ## Denge
 
-Yürüme süresi eklendiği için Faz 1 değerleri kullanılamaz. Başlangıç noktası:
+Yürüme süresi eklendiği için Faz 1 değerleri kullanılamaz. Simülasyonla ayarlanmış değerler
+(bot: `src/engine/bot.ts`, hedefler aşağıda):
 
-| Saat | Spawn aralığı | Incident süresi |
-|------|---------------|-----------------|
-| 00   | 4.0 sn | 14 sn |
-| 01   | 3.7 sn | 13.5 sn |
-| 02   | 3.4 sn | 13 sn |
-| 03   | 3.1 sn | 12 sn |
-| 04   | 2.9 sn | 11.5 sn |
-| 05   | 2.7 sn | 11 sn |
-| 06   | 2.5 sn | 10 sn |
-| 07   | 2.3 sn | 9.5 sn |
+| Saat | Spawn aralığı | Incident süresi | Açılan şey |
+|------|---------------|-----------------|------------|
+| 00   | 4.0 sn  | 14 sn   | Restart + Ignore |
+| 01   | 3.6 sn  | 13.5 sn | Scale |
+| 02   | 3.2 sn  | 13 sn   | Rollback |
+| 03   | 2.8 sn  | 12 sn   | Yanıltıcı detaylar |
+| 04   | 2.5 sn  | 11 sn   | — |
+| 05   | 2.3 sn  | 10 sn   | — |
+| 06   | 2.1 sn  | 9 sn    | — |
+| 07   | 1.95 sn | 8.5 sn  | — |
 
 Hedef (simülasyonla ayarlanacak): en acil incident'a giden, vardıktan sonra okumak için ~1.2 sn harcayan, %8 hata yapan ve enerjisi %30'un altına düşünce kahve alan bir bot nöbetlerin yaklaşık yarısını kazanmalı. Okuması ~2.0 sn süren bot tipik olarak 04:00–06:00 arasında kaybetmeli. Faz 1 "zor" bulundu; Faz 2 ilk oynayışta en az 03:00'ü gösterebilmeli.
 

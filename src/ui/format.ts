@@ -1,4 +1,5 @@
-import type { Game } from '../engine';
+import type { Game, Team } from '../engine';
+import { TEAM_INFO } from './teams';
 
 /** 312 minutes -> "05:12" */
 export function formatClock(minutes: number): string {
@@ -34,9 +35,9 @@ export function clockDative(minutes: number): string {
 
 export type ShareStats = Pick<Game, 'clockMinutes' | 'resolved' | 'uptime' | 'score'>;
 
-export function shareText(stats: ShareStats): string {
+export function shareText(stats: ShareStats, role: Team): string {
   return [
-    `Nöbetçi 🚨 ${clockDative(stats.clockMinutes)} kadar dayandım`,
+    `Nöbetçi 🚨 ${TEAM_INFO[role].role} olarak ${clockDative(stats.clockMinutes)} kadar dayandım`,
     `${stats.resolved} incident · uptime ${formatUptime(stats.uptime)} · ${formatScore(stats.score)} puan`,
   ].join('\n');
 }

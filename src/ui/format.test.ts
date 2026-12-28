@@ -21,8 +21,8 @@ describe('format', () => {
   });
 
   it('builds the share text from the design', () => {
-    expect(shareText({ clockMinutes: 312, resolved: 41, uptime: 99_184, score: 18_450 })).toBe(
-      "Nöbetçi 🚨 05:12'ye kadar dayandım\n41 incident · uptime %99.184 · 18.450 puan",
+    expect(shareText({ clockMinutes: 312, resolved: 41, uptime: 99_184, score: 18_450 }, 'mobile')).toBe(
+      "Nöbetçi 🚨 Mobilci olarak 05:12'ye kadar dayandım\n41 incident · uptime %99.184 · 18.450 puan",
     );
   });
 });

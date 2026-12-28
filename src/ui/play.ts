@@ -1,61 +1,60 @@
-import { ACTIONS, type Action, type Card, type Game, type GameEvent } from '../engine';
+import { ACTIONS, type Action, type GameEvent, type Incident, type Point, type World, type WorldEvent } from '../engine';
 import { ACTION_INFO, actionIcon } from './actions';
 import { h, setText } from './dom';
 import { formatClock, formatCost, formatScore, formatUptime } from './format';
+import { createPanel } from './panel';
+import { Scene } from './scene/scene';
 import { setDawn } from './sky';
 
-/** Longest step fed to the engine per frame, so a stalled tab does not skip ahead. */
+/** Longest step fed to the world per frame, so a stalled tab does not skip ahead. */
 const MAX_FRAME_S = 0.25;
-/** Pointer travel before a press on a card turns into a drag. */
-const DRAG_THRESHOLD_PX = 8;
-/** Size of a card while it is dragged. */
-const DRAG_SCALE = 0.62;
-/** Extra catch area around the action buttons while dragging. */
-const DROP_MARGIN_PX = 12;
-/** If the selected card just timed out, swallow the action meant for it. */
+/** After the panel jumps from one incident to another, swallow an action meant for the first. */
 const MISFIRE_GUARD_MS = 300;
-/** How long a closed card stays visible with its feedback. */
-const FEEDBACK_MS = { good: 420, bad: 1300 };
-const END_DELAY_MS = 900;
+const END_DELAY_MS = 1200;
 const NEW_BADGE_MS = 8000;
+const LOW_ENERGY = 0.35;
 
-interface CardView {
-  readonly card: Card;
-  readonly el: HTMLButtonElement;
-  readonly time: HTMLElement;
-  readonly slot: number;
-}
+/** Physical keys, so WASD sits in the same place on every keyboard layout. */
+const DIRECTION_KEYS: Readonly<Record<string, Point>> = {
+  KeyW: { x: 0, y: -1 }, ArrowUp: { x: 0, y: -1 },
+  KeyS: { x: 0, y: 1 }, ArrowDown: { x: 0, y: 1 },
+  KeyA: { x: -1, y: 0 }, ArrowLeft: { x: -1, y: 0 },
+  KeyD: { x: 1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+};
 
-interface Drag {
-  readonly id: number;
-  readonly pointerId: number;
-  readonly startX: number;
-  readonly startY: number;
-  active: boolean;
-  /** How far the card is raised, so it floats above the pointer, not over the target. */
-  lift: number;
-  target: Action | null;
-}
-
-export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => void): void {
+export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World) => void): void {
+  const { game } = world;
   const listeners = new AbortController();
-  const views = new Map<number, CardView>();
-  let selectedId: number | null = null;
-  let selectionLostAt = -Infinity;
-  let drag: Drag | null = null;
+  const { signal } = listeners;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const held = new Set<string>();
+  /** Pointer that is dragging a walk target across the floor. */
+  let walkPointer: number | null = null;
+  let selected: Incident | null = null;
+  let switchedAt = -Infinity;
   let frameId = 0;
   let lastFrame = 0;
 
-  // --- Static layout -------------------------------------------------------
+  // --- Layout --------------------------------------------------------------
 
   const clock = h('span', { class: 'hud__clock num' });
   const uptime = h('span', { class: 'hud__uptime num' });
-  const budgetFill = h('div', { class: 'budget__fill' });
-  const budget = h('div', { class: 'budget', 'aria-hidden': 'true' }, budgetFill);
+  const budgetFill = h('div', { class: 'meter__fill' });
+  const budget = h('div', { class: 'meter', 'aria-hidden': 'true' }, budgetFill);
+  const energyValue = h('span', { class: 'hud__energy num' });
+  const energyFill = h('div', { class: 'meter__fill' });
+  const energy = h('div', { class: 'meter meter--energy', 'aria-hidden': 'true' }, energyFill);
   const score = h('span', { class: 'hud__score num' });
   const combo = h('span', { class: 'hud__combo num' });
-  const slots = Array.from({ length: game.config.maxCards }, () => h('div', { class: 'slot' }));
-  const board = h('section', { class: 'board', 'aria-label': 'Alarmlar', tabindex: '-1' }, ...slots);
+
+  const canvas = h('canvas', {
+    class: 'room__canvas',
+    role: 'img',
+    'aria-label': 'Gece ofisi: üstte backend, solda frontend, sağda mobile istasyonları, altta kahve makinesi',
+  });
+  const room = h('div', { class: 'room' }, canvas);
+  const scene = new Scene(canvas, world, calm);
+  const panel = createPanel(world, (id) => world.walkToStation(id));
   const log = h('p', { class: 'log', role: 'status' }, 'Nöbet sende. Şimdilik sessiz.');
 
   const actionButtons = new Map<Action, HTMLButtonElement>();
@@ -69,9 +68,10 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
       h('span', { class: 'action__hint' }, hint),
       h('kbd', { class: 'key keys-only', 'aria-hidden': 'true' }, String(i + 1)),
     );
-    button.addEventListener('click', () => actOnSelected(action));
+    button.addEventListener('click', () => act(action));
     actionButtons.set(action, button);
   });
+  const actions = h('nav', { class: 'actions is-idle', 'aria-label': 'Aksiyonlar' }, ...actionButtons.values());
 
   root.replaceChildren(
     h(
@@ -84,243 +84,90 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
         h('div', { class: 'hud__time' }, clock, h('span', { class: 'hud__until num' }, '→ 08:00')),
         h(
           'div',
-          { class: 'hud__sla' },
+          { class: 'hud__meter hud__sla' },
           h('span', { class: 'hud__label' }, 'uptime'),
           uptime,
-          h('span', { class: 'hud__label hud__floor num' }, 'SLA %99.000'),
           budget,
         ),
+        h('div', { class: 'hud__meter' }, h('span', { class: 'hud__label' }, 'enerji'), energyValue, energy),
         h('div', { class: 'hud__points' }, score, combo),
       ),
-      board,
-      log,
-      h('nav', { class: 'actions', 'aria-label': 'Aksiyonlar' }, ...actionButtons.values()),
+      room,
+      h('div', { class: 'console' }, log, panel.el, actions),
     ),
   );
 
-  // --- Cards ---------------------------------------------------------------
+  // --- Actions and feedback ------------------------------------------------
 
-  /** Cards keep their slot for life, so nothing moves under the player's finger. */
-  function freeSlot(): number {
-    const taken = new Set([...views.values()].map((v) => v.slot));
-    const free = slots.map((_, i) => i).filter((i) => !taken.has(i));
-    // Prefer a slot that is not still showing feedback for a closed card.
-    return free.find((i) => slots[i]!.childElementCount === 0) ?? free[0]!;
-  }
-
-  function addCard(card: Card): void {
-    const time = h('span', { class: 'card__time num' });
-    const el = h(
-      'button',
-      { type: 'button', class: 'card', 'data-service': card.service, 'data-id': String(card.id) },
-      h('span', { class: 'card__bar', 'aria-hidden': 'true' }),
-      h('span', { class: 'card__head' }, h('span', { class: 'card__service' }, card.service), time),
-      h('span', { class: 'card__text' }, card.text),
-      ...(card.detail ? [h('span', { class: 'card__detail' }, card.detail)] : []),
-    );
-    el.addEventListener('click', () => pickCard(card.id));
-    el.addEventListener('pointerdown', (e) => startDrag(e, card.id));
-    const slot = freeSlot();
-    slots[slot]!.replaceChildren(el);
-    views.set(card.id, { card, el, time, slot });
-  }
-
-  function closeCard(event: Extract<GameEvent, { type: 'resolve' }>): void {
-    const { card, outcome, points, cost } = event;
-    const view = views.get(card.id);
-    if (!view) return;
-    // Needs the view, so it has to run before the view is dropped.
-    if (drag?.id === card.id) stopDrag();
-    views.delete(card.id);
-    // A disabled element may swallow key events, so never leave focus on a closed card.
-    if (view.el === document.activeElement) board.focus({ preventScroll: true });
-
-    const good = outcome === 'correct';
-    const answer = ACTION_INFO[card.answer].label;
-    view.el.disabled = true;
-    view.el.classList.remove('is-selected');
-    view.el.classList.add('is-closed', good ? 'is-good' : 'is-bad');
-    view.el.append(
-      h(
-        'span',
-        { class: 'card__verdict', 'aria-hidden': 'true' },
-        h('strong', { class: 'num' }, good ? `+${points}` : formatCost(cost)),
-        ...(good ? [] : [h('span', {}, `Doğrusu: ${answer}`)]),
-      ),
-    );
-    setTimeout(() => view.el.remove(), good ? FEEDBACK_MS.good : FEEDBACK_MS.bad);
-
-    // The right answer comes first, so it survives when a narrow screen cuts the line.
-    const verdict = {
-      correct: `${answer} tuttu, +${points}`,
-      wrong: `Doğrusu ${answer}. Yanlış aksiyon, ${formatCost(cost)}`,
-      needless: `Doğrusu ${answer}. Boşuna müdahale, ${formatCost(cost)}`,
-      timeout: `Doğrusu ${answer}. Cevapsız kaldı, ${formatCost(cost)}`,
-    }[outcome];
-    writeLog(verdict, good ? 'good' : 'bad');
-  }
-
-  function writeLog(text: string, tone: 'good' | 'bad' | 'info'): void {
-    setText(log, `${formatClock(game.clockMinutes)}  ${text}`);
-    log.dataset.tone = tone;
-  }
-
-  // --- Selection and actions -----------------------------------------------
-
-  function select(id: number | null): void {
-    if (id !== null && !views.has(id)) return;
-    selectedId = id;
-    for (const [cardId, { el }] of views) {
-      el.classList.toggle('is-selected', cardId === id);
-      el.setAttribute('aria-pressed', String(cardId === id));
+  function act(action: Action): void {
+    if (game.status !== 'playing' || performance.now() - switchedAt < MISFIRE_GUARD_MS) return;
+    const events = world.act(action);
+    if (!events) {
+      writeLog('Önce alarm veren bir istasyona git.', 'info');
+      flash(panel.el, 'nudge');
+      return;
     }
-  }
-
-  /** A deliberate choice by the player, so the next action cannot be a misfire. */
-  function pickCard(id: number): void {
-    selectionLostAt = -Infinity;
-    select(id);
-  }
-
-  /** The oldest card is selected whenever the player has not picked another one. */
-  function syncSelection(): void {
-    if (selectedId === null || !views.has(selectedId)) select(game.cards[0]?.id ?? null);
-    // Focus is parked on the board when a focused card closes; pass it on.
-    if (selectedId !== null && document.activeElement === board) {
-      views.get(selectedId)?.el.focus({ preventScroll: true });
-    }
-  }
-
-  function cycleSelection(step: 1 | -1): void {
-    const ids = game.cards.map((c) => c.id);
-    if (ids.length === 0) return;
-    const current = ids.indexOf(selectedId ?? -1);
-    const next = ids[(current + step + ids.length) % ids.length]!;
-    pickCard(next);
-    views.get(next)?.el.focus({ preventScroll: true });
-  }
-
-  function actOnSelected(action: Action): void {
-    if (performance.now() - selectionLostAt < MISFIRE_GUARD_MS) return;
-    if (selectedId !== null) act(selectedId, action);
-  }
-
-  function act(cardId: number, action: Action): void {
-    const events = game.act(cardId, action);
-    if (events.length === 0) return;
     const good = events.some((e) => e.type === 'resolve' && e.outcome === 'correct');
     flash(actionButtons.get(action)!, good ? 'flash-good' : 'flash-bad');
+    // The jump to the next incident in reach is the player's own doing, not a misfire.
+    selected = null;
     handle(events);
   }
 
   function flash(el: HTMLElement, name: string): void {
-    el.classList.remove('flash-good', 'flash-bad');
+    el.classList.remove('flash-good', 'flash-bad', 'nudge');
     void el.offsetWidth; // restart the animation if it is already running
     el.classList.add(name);
   }
 
-  // --- Drag and drop -------------------------------------------------------
-
-  function startDrag(e: PointerEvent, id: number): void {
-    if (drag || e.button !== 0 || game.status !== 'playing') return;
-    pickCard(id);
-    drag = { id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false, lift: 0, target: null };
+  function writeLog(text: string, tone: 'good' | 'bad' | 'info'): void {
+    setText(log, text);
+    log.dataset.tone = tone;
   }
 
-  function moveDrag(e: PointerEvent): void {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    const el = views.get(drag.id)?.el;
-    if (!el) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
-    if (!drag.active) {
-      if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
-      drag.active = true;
-      const box = el.getBoundingClientRect();
-      drag.lift = (box.bottom - drag.startY) * DRAG_SCALE;
-      el.style.transformOrigin = `${drag.startX - box.left}px ${drag.startY - box.top}px`;
-      el.style.scale = String(DRAG_SCALE);
-      el.classList.add('is-dragging');
-    }
-    el.style.translate = `${dx}px ${dy - drag.lift}px`;
-    setDropTarget(actionAt(e.clientX, e.clientY));
-  }
-
-  function endDrag(e: PointerEvent): void {
-    if (!drag || e.pointerId !== drag.pointerId) return;
-    const { id, active, target } = drag;
-    stopDrag();
-    if (e.type === 'pointerup' && active && target) act(id, target);
-  }
-
-  function stopDrag(): void {
-    if (!drag) return;
-    const el = views.get(drag.id)?.el;
-    setDropTarget(null);
-    drag = null;
-    el?.classList.remove('is-dragging');
-    el?.style.removeProperty('translate');
-    el?.style.removeProperty('scale');
-  }
-
-  function setDropTarget(target: Action | null): void {
-    if (!drag || drag.target === target) return;
-    drag.target = target;
-    for (const [action, button] of actionButtons) button.classList.toggle('is-target', action === target);
-  }
-
-  function actionAt(x: number, y: number): Action | null {
-    let best: Action | null = null;
-    let bestDistance = DROP_MARGIN_PX;
-    for (const [action, button] of actionButtons) {
-      const r = button.getBoundingClientRect();
-      const distance = Math.hypot(
-        Math.max(r.left - x, 0, x - r.right),
-        Math.max(r.top - y, 0, y - r.bottom),
-      );
-      if (distance < bestDistance) {
-        best = action;
-        bestDistance = distance;
-      }
-    }
-    return best;
-  }
-
-  // --- Engine events -------------------------------------------------------
-
-  function handle(events: readonly GameEvent[]): void {
+  function handle(events: readonly WorldEvent[]): void {
     for (const event of events) {
+      scene.react(event);
       switch (event.type) {
         case 'spawn':
-          addCard(event.card);
+          if (event.incident.id === 1) writeLog('İlk alarm geldi. İstasyona koş!', 'info');
           break;
         case 'resolve':
-          if (event.outcome === 'timeout' && event.card.id === selectedId) {
-            selectionLostAt = performance.now();
-          }
-          closeCard(event);
-          if (event.cost > 0) flash(uptime, 'flash-bad');
+          reportOutcome(event);
           break;
         case 'hour':
           announceHour(event.unlocked);
+          break;
+        case 'coffee':
+          writeLog('Kahve içildi. Gözler açıldı.', 'good');
           break;
         case 'end':
           finish();
           break;
       }
     }
-    syncSelection();
-    render();
+  }
+
+  function reportOutcome({ incident, outcome, points, cost }: Extract<GameEvent, { type: 'resolve' }>): void {
+    const answer = ACTION_INFO[incident.answer].label;
+    // The right answer comes first, so it survives when a narrow screen cuts the line.
+    const text = {
+      correct: `${answer} tuttu, +${points}`,
+      wrong: `Doğrusu ${answer}. Yanlış aksiyon, ${formatCost(cost)}`,
+      needless: `Doğrusu ${answer}. Boşuna müdahale, ${formatCost(cost)}`,
+      timeout: `Doğrusu ${answer}. Cevapsız kaldı, ${formatCost(cost)}`,
+    }[outcome];
+    writeLog(text, outcome === 'correct' ? 'good' : 'bad');
+    if (cost > 0) flash(uptime, 'flash-bad');
   }
 
   function announceHour(unlocked: readonly Action[]): void {
-    const misleading = game.hour === game.config.misleading.fromHour;
-    const news = unlocked.length
-      ? `yeni alarm türü, ${unlocked.map((a) => ACTION_INFO[a].label).join(', ')}`
-      : misleading
-        ? 'ikinci satırlara dikkat, kafa karıştırır'
-        : 'tempo artıyor';
-    writeLog(news, 'info');
+    const { hour, config } = game;
+    const news: string[] = [];
+    if (unlocked.length) news.push(`yeni alarm türü: ${unlocked.map((a) => ACTION_INFO[a].label).join(', ')}`);
+    if (hour === config.learningHours) news.push('ipuçları artık sadece kendi ekibinde');
+    if (hour === config.misleading.fromHour) news.push('ikinci satırlar kafa karıştırabilir');
+    writeLog(`${formatClock(hour * 60)} ${news.join(', ') || 'tempo artıyor'}`, 'info');
     for (const action of unlocked) {
       const badge = h('span', { class: 'action__new', 'aria-hidden': 'true' }, 'yeni');
       actionButtons.get(action)!.append(badge);
@@ -329,15 +176,26 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
   }
 
   function finish(): void {
-    stopFrames();
-    stopDrag();
     listeners.abort();
-    setTimeout(() => onEnd(game), END_DELAY_MS);
+    world.steer({ x: 0, y: 0 });
+    // Frames keep running until the screen changes, so the last result can be seen.
+    setTimeout(() => {
+      stopFrames();
+      sizes.disconnect();
+      onEnd(world);
+    }, END_DELAY_MS);
   }
 
-  // --- Rendering -----------------------------------------------------------
+  // --- Frames --------------------------------------------------------------
 
-  function render(): void {
+  function render(dt: number): void {
+    const now = world.selected;
+    if (now !== selected) {
+      if (now && selected) switchedAt = performance.now();
+      selected = now;
+    }
+    actions.classList.toggle('is-idle', now === null);
+    panel.render(now);
     setText(clock, formatClock(game.clockMinutes));
     setText(uptime, formatUptime(game.uptime));
     setText(score, formatScore(game.score));
@@ -346,13 +204,11 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
     const ratio = game.budgetRatio;
     budgetFill.style.transform = `scaleX(${ratio})`;
     budget.dataset.level = ratio > 0.5 ? 'ok' : ratio > 0.25 ? 'low' : 'critical';
-    for (const { card, el, time } of views.values()) {
-      const left = card.remaining / card.duration;
-      el.style.setProperty('--left', left.toFixed(3));
-      el.style.setProperty('--heat', `${((1 - left) * 100).toFixed(1)}%`);
-      setText(time, card.remaining.toFixed(1));
-    }
+    energyFill.style.transform = `scaleX(${world.energy})`;
+    energy.dataset.level = world.energy > LOW_ENERGY ? 'ok' : 'critical';
+    setText(energyValue, world.energy > LOW_ENERGY ? `%${Math.ceil(world.energy * 100)}` : 'kahve!');
     setDawn(game.elapsed / game.shiftSeconds);
+    scene.draw(dt);
   }
 
   function frame(now: number): void {
@@ -360,11 +216,12 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
     const dt = Math.min(MAX_FRAME_S, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
     frameId = requestAnimationFrame(frame);
-    handle(game.tick(dt));
+    handle(world.advance(dt));
+    render(dt);
   }
 
   function startFrames(): void {
-    if (frameId || document.hidden || game.status !== 'playing') return;
+    if (frameId || document.hidden) return;
     lastFrame = performance.now();
     frameId = requestAnimationFrame(frame);
   }
@@ -374,32 +231,85 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
     frameId = 0;
   }
 
-  // --- Global input --------------------------------------------------------
+  const sizes = new ResizeObserver(() => {
+    const side = Math.floor(Math.min(room.clientWidth, room.clientHeight));
+    canvas.style.width = `${side}px`;
+    canvas.style.height = `${side}px`;
+    scene.resize(side);
+    render(0);
+  });
+  sizes.observe(room);
 
-  const { signal } = listeners;
-  window.addEventListener('pointermove', moveDrag, { signal });
-  window.addEventListener('pointerup', endDrag, { signal });
-  window.addEventListener('pointercancel', endDrag, { signal });
+  // --- Input ---------------------------------------------------------------
+
+  function steerFromKeys(): void {
+    let x = 0;
+    let y = 0;
+    for (const code of held) {
+      x += DIRECTION_KEYS[code]!.x;
+      y += DIRECTION_KEYS[code]!.y;
+    }
+    world.steer({ x, y });
+  }
+
+  function letGo(): void {
+    held.clear();
+    walkPointer = null;
+    world.steer({ x: 0, y: 0 });
+  }
+
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button !== 0) return;
+      const hit = scene.hit(e.clientX, e.clientY);
+      if (hit.type === 'station') world.walkToStation(hit.id);
+      else if (hit.type === 'coffee') world.walkToCoffee();
+      else {
+        world.walkTo(hit.point);
+        walkPointer = e.pointerId;
+      }
+    },
+    { signal },
+  );
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerId !== walkPointer) return;
+      const hit = scene.hit(e.clientX, e.clientY);
+      if (hit.type === 'floor') world.walkTo(hit.point);
+    },
+    { signal },
+  );
+  for (const type of ['pointerup', 'pointercancel'] as const) {
+    window.addEventListener(type, (e) => { if (e.pointerId === walkPointer) walkPointer = null; }, { signal });
+  }
+
   window.addEventListener(
     'keydown',
     (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Tab') {
+      if (e.code in DIRECTION_KEYS) {
         e.preventDefault();
-        cycleSelection(e.shiftKey ? -1 : 1);
+        if (e.repeat) return;
+        held.add(e.code);
+        steerFromKeys();
         return;
       }
       const action = ACTIONS[Number(e.key) - 1];
-      if (action && !e.repeat) actOnSelected(action);
+      if (action && !e.repeat) act(action);
     },
     { signal },
   );
+  window.addEventListener('keyup', (e) => { if (held.delete(e.code)) steerFromKeys(); }, { signal });
+  // Key-up events are lost while the window is in the background.
+  window.addEventListener('blur', letGo, { signal });
   document.addEventListener(
     'visibilitychange',
     () => {
       if (document.hidden) {
+        letGo();
         stopFrames();
-        stopDrag();
       } else {
         startFrames();
       }
@@ -407,6 +317,5 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
     { signal },
   );
 
-  render();
   startFrames();
 }
