@@ -76,7 +76,7 @@ export const ALARMS: Readonly<Record<Action, readonly AlarmTemplate[]>> = {
     { service: 'notification-worker', text: "Test alarmı: 'Bu bir testtir, lütfen panik yapmayın.'" },
     { service: 'api-gateway', text: 'Check 1 kez düştü, sonraki 30 deneme başarılı. Bilinen flaky.' },
     { service: 'payment-service', text: 'Alarm kuralının kendisi hata vermiş. Servis gayet iyi.' },
-    { service: 'order-db', text: 'CPU %12, eşik %85. Kural ters yazılmış, metrik normal.' },
+    { service: 'order-db', text: 'Cache hit %99. Kural ters yazılmış, alarm iyi habere ötüyor.' },
     { service: 'auth-service', text: 'test ortamı: sertifika süresi dolmuş. İki yıldır öyle.' },
     { service: 'notification-worker', text: "Queue'da 3 mesaj var, eşik 10 bin. Acele etme." },
     { service: 'api-gateway', text: "Dashboard boş: monitoring agent'ı uyumuş, servis ayakta." },
@@ -86,7 +86,8 @@ export const ALARMS: Readonly<Record<Action, readonly AlarmTemplate[]>> = {
 /**
  * Misleading second lines, grouped by the action they hint at. A card only gets one
  * that hints at a different action. They stay mild so they can distract from the
- * real clue but never overrule or contradict it.
+ * real clue but never overrule or contradict it: a metric named here must not be
+ * quoted by alarm lines of another category.
  */
 export const MISLEADING_DETAILS: Readonly<Record<Action, readonly string[]>> = {
   restart: ['Heap de biraz dolu.', "Bir pod dün restart yemiş.", "Log'da eski bir memory uyarısı var."],

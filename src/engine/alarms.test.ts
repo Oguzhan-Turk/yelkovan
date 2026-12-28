@@ -24,6 +24,16 @@ describe('alarm catalogue', () => {
       expect(new Set(ALARMS[action].map((a) => a.service)).size).toBe(SERVICES.length);
     }
   });
+
+  it.each(['CPU', 'heap'])('never pairs a misleading %s remark with a line quoting that metric', (metric) => {
+    const mentions = (text: string) => text.toLowerCase().includes(metric.toLowerCase());
+    for (const hint of ACTIONS) {
+      if (!MISLEADING_DETAILS[hint].some(mentions)) continue;
+      for (const action of ACTIONS.filter((a) => a !== hint)) {
+        expect(ALARMS[action].map((a) => a.text).filter(mentions)).toEqual([]);
+      }
+    }
+  });
 });
 
 describe('bag', () => {

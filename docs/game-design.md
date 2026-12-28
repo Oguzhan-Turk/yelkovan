@@ -22,10 +22,10 @@ error budget'ı sabaha kadar bitirmemeye çalışıyorsun.
 | 01   | 2.8 sn        | 8.5 sn      | Scale |
 | 02   | 2.5 sn        | 8 sn        | Rollback |
 | 03   | 2.2 sn        | 7.5 sn      | Yanıltıcı detaylı kartlar |
-| 04   | 1.9 sn        | 7 sn        | — |
-| 05   | 1.7 sn        | 6.5 sn      | — |
-| 06   | 1.5 sn        | 6 sn        | — |
-| 07   | 1.3 sn        | 5.5 sn      | — |
+| 04   | 2.0 sn        | 7 sn        | — |
+| 05   | 1.9 sn        | 6.5 sn      | — |
+| 06   | 1.8 sn        | 6 sn        | — |
+| 07   | 1.65 sn       | 5.5 sn      | — |
 
 Aynı anda ekranda en fazla 6 kart olur; yer yoksa spawn bekler (birikmez).
 Bu değerler başlangıç noktasıdır, playtest sonrası ayarlanır; tek bir config nesnesinde durmalı.

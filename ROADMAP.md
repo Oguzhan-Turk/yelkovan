@@ -25,9 +25,9 @@ Bulunamayanlar: Fable 5.2'nin Opus 5.6'yı yönettiği bir ölçüm yok. Resmi b
 ## Adımlar
 
 - [x] **0. Hazırlık** — araştırma, oyun tasarımı, kararlar, repo iskeleti.
-- [ ] **1. İnşa (Opus)** — Vite + TS iskeleti, test-first engine, UI, alarm metinleri.
+- [x] **1. İnşa (Opus)** — Vite + TS iskeleti, test-first engine, UI, alarm metinleri.
       Bitti: `npm test` ve `npm run build` yeşil.
-- [ ] **2. Doğrulama** — tarayıcıda masaüstü ve mobil genişlikte baştan sona bir tur; temiz context'li Opus review.
+- [x] **2. Doğrulama** — tarayıcıda masaüstü ve mobil genişlikte baştan sona bir tur; temiz context'li Opus review.
       Bitti: oyun başlıyor, kazanılıyor, kaybediliyor, skor kopyalanıyor; review bulguları kapatıldı.
 - [ ] **3. Yayın** — GitHub repo ve Pages. Repo adı ve public/private kararı Oğuzhan'da.
       Bitti: link telefonda açılıyor.

@@ -64,7 +64,7 @@ export function showEnd(
         'dl',
         { class: 'stats' },
         stat('Puan', formatScore(game.score), 'stat--main'),
-        stat('Çözülen incident', String(game.resolved)),
+        stat('Çözülen', String(game.resolved)),
         stat('Ulaşılan saat', formatClock(game.clockMinutes)),
         stat('Kalan uptime', formatUptime(game.uptime)),
       ),

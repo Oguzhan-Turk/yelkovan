@@ -55,6 +55,7 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
   const score = h('span', { class: 'hud__score num' });
   const combo = h('span', { class: 'hud__combo num' });
   const slots = Array.from({ length: game.config.maxCards }, () => h('div', { class: 'slot' }));
+  const board = h('section', { class: 'board', 'aria-label': 'Alarmlar', tabindex: '-1' }, ...slots);
   const log = h('p', { class: 'log', role: 'status' }, 'Nöbet sende. Şimdilik sessiz.');
 
   const actionButtons = new Map<Action, HTMLButtonElement>();
@@ -91,7 +92,7 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
         ),
         h('div', { class: 'hud__points' }, score, combo),
       ),
-      h('section', { class: 'board', 'aria-label': 'Alarmlar' }, ...slots),
+      board,
       log,
       h('nav', { class: 'actions', 'aria-label': 'Aksiyonlar' }, ...actionButtons.values()),
     ),
@@ -117,7 +118,7 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
       h('span', { class: 'card__text' }, card.text),
       ...(card.detail ? [h('span', { class: 'card__detail' }, card.detail)] : []),
     );
-    el.addEventListener('click', () => select(card.id));
+    el.addEventListener('click', () => pickCard(card.id));
     el.addEventListener('pointerdown', (e) => startDrag(e, card.id));
     const slot = freeSlot();
     slots[slot]!.replaceChildren(el);
@@ -128,8 +129,11 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
     const { card, outcome, points, cost } = event;
     const view = views.get(card.id);
     if (!view) return;
-    views.delete(card.id);
+    // Needs the view, so it has to run before the view is dropped.
     if (drag?.id === card.id) stopDrag();
+    views.delete(card.id);
+    // A disabled element may swallow key events, so never leave focus on a closed card.
+    if (view.el === document.activeElement) board.focus({ preventScroll: true });
 
     const good = outcome === 'correct';
     const answer = ACTION_INFO[card.answer].label;
@@ -172,9 +176,19 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
     }
   }
 
+  /** A deliberate choice by the player, so the next action cannot be a misfire. */
+  function pickCard(id: number): void {
+    selectionLostAt = -Infinity;
+    select(id);
+  }
+
   /** The oldest card is selected whenever the player has not picked another one. */
   function syncSelection(): void {
     if (selectedId === null || !views.has(selectedId)) select(game.cards[0]?.id ?? null);
+    // Focus is parked on the board when a focused card closes; pass it on.
+    if (selectedId !== null && document.activeElement === board) {
+      views.get(selectedId)?.el.focus({ preventScroll: true });
+    }
   }
 
   function cycleSelection(step: 1 | -1): void {
@@ -182,7 +196,7 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
     if (ids.length === 0) return;
     const current = ids.indexOf(selectedId ?? -1);
     const next = ids[(current + step + ids.length) % ids.length]!;
-    select(next);
+    pickCard(next);
     views.get(next)?.el.focus({ preventScroll: true });
   }
 
@@ -209,7 +223,7 @@ export function mountPlay(root: HTMLElement, game: Game, onEnd: (game: Game) => 
 
   function startDrag(e: PointerEvent, id: number): void {
     if (drag || e.button !== 0 || game.status !== 'playing') return;
-    select(id);
+    pickCard(id);
     drag = { id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false, lift: 0, target: null };
   }
 

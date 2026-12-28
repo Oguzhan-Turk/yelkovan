@@ -370,6 +370,7 @@ button {
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 8px;
   min-height: 0;
+  outline: none;
 }
 
 .slot {
@@ -767,6 +768,10 @@ button {
 }
 
 .stat {
+  /* Values share a baseline even if one label wraps. */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   padding: 14px 16px;
 }
 

@@ -40,7 +40,7 @@ const slowCards: GameConfig = {
 describe('config', () => {
   it('matches the difficulty table in the design', () => {
     expect(CONFIG.hours.map((h) => [h.spawnInterval, h.cardDuration])).toEqual([
-      [3.2, 9], [2.8, 8.5], [2.5, 8], [2.2, 7.5], [1.9, 7], [1.7, 6.5], [1.5, 6], [1.3, 5.5],
+      [3.2, 9], [2.8, 8.5], [2.5, 8], [2.2, 7.5], [2, 7], [1.9, 6.5], [1.8, 6], [1.65, 5.5],
     ]);
     expect(new Game(1).shiftSeconds).toBe(240);
   });
@@ -301,9 +301,33 @@ describe('determinism', () => {
   });
 
   it('does not depend on the frame rate', () => {
-    const cards = (dt: number) =>
-      only(run(new Game(9), () => {}, dt), 'spawn').map(({ card }) => `${card.id}:${card.text}`);
-    expect(cards(1 / 60)).toEqual(cards(1 / 144));
-    expect(cards(1 / 60)).toEqual(cards(500));
+    // Plays a full shift, deciding every 0.5 s of game time whatever the step size:
+    // cards older than 1 s are answered, every 15th wrongly, every 40th never.
+    const fullShift = (dt: number) => {
+      const game = new Game(9);
+      const spawns: string[] = [];
+      for (let decision = 1; game.status === 'playing'; decision++) {
+        const until = decision * 0.5;
+        while (game.status === 'playing' && until - game.elapsed > 1e-9) {
+          for (const { card } of only(game.tick(Math.min(dt, until - game.elapsed)), 'spawn')) {
+            const at = game.elapsed - (card.duration - card.remaining);
+            spawns.push(`${at.toFixed(6)} ${card.id} ${card.duration} ${card.text} ${card.detail}`);
+          }
+        }
+        for (const c of [...game.cards]) {
+          if (c.duration - c.remaining < 1 - 1e-6 || c.id % 40 === 0) continue;
+          game.act(c.id, c.id % 15 === 0 ? wrongFor(c) : c.answer);
+        }
+      }
+      const { status, hour, clockMinutes, uptime, score, combo, resolved, misses, cards } = game;
+      const open = cards.map((c) => `${c.id} ${c.remaining.toFixed(6)}`);
+      return { spawns, final: { status, hour, clockMinutes, uptime, score, combo, resolved, misses, open } };
+    };
+
+    const reference = fullShift(1 / 60);
+    expect(reference.final).toMatchObject({ status: 'won', hour: 7, clockMinutes: 480 });
+    expect(reference.final.uptime).toBeLessThan(100_000);
+    expect(reference.spawns.length).toBeGreaterThan(100);
+    for (const dt of [1 / 144, 1 / 24, 0.25, 0.5]) expect(fullShift(dt)).toEqual(reference);
   });
 });

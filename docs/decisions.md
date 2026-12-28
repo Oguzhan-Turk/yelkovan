@@ -27,3 +27,15 @@ Her karar "ne" ve "neden" ile yazılır. Yeni karar en alta eklenir.
 
 - **Ne:** Engine, seed alan bir RNG ve dışarıdan verilen zaman adımı (`tick(dt)`) ile çalışır; `Math.random` ve `Date.now` engine içinde kullanılmaz.
 - **Neden:** Testler tekrarlanabilir olur. Ayrıca sıradaki "günlük seed" fikri için kapıyı açık bırakır.
+
+## 2026-12-28 — Son saatlerin dengesi gevşetildi
+
+- **Ne:** 04–07 saatlerinin spawn aralığı 1.9 / 1.7 / 1.5 / 1.3 sn yerine 2.0 / 1.9 / 1.8 / 1.65 sn. Kart süreleri ve 00–03 saatleri aynı.
+- **Neden:** İlk değerlerle simülasyonda kart başına 1.4 sn harcayan oyuncu kazanıyor, 1.6 sn harcayan hiç kazanamıyordu. Dokunmatik oyuncu kart başına iki dokunuş yaptığı için bu eşik mobilde oyunu kazanılmaz yapıyordu.
+- **Hedef ve sonuç:** %5 hata ve ±%40 değişken karar süresiyle 1.4 sn → %100, 1.8 sn → %49, 2.2 sn → %0 kazanma (1000'er simülasyon).
+- **Sınırı:** ±%40 değişkenlik bir varsayım; gerçek oyuncu verisi yok. İlk gerçek oyunculardan sonra yeniden bakılacak (ROADMAP adım 4).
+
+## 2026-12-28 — Review'da doğrulanamayanlar
+
+- Firefox, Safari ve gerçek telefonda test yapılmadı; yalnızca Chromium (masaüstü ve 375px emülasyon).
+- GitHub Pages workflow'u hiç çalıştırılmadı. Repo ayarında Pages kaynağı "GitHub Actions" seçilmeli.
