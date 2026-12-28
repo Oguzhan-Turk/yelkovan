@@ -4,10 +4,11 @@ On-call temalı, backend'siz bir tarayıcı oyunu. Tasarım: `docs/game-design.m
 
 ## Mevcut durum
 
-- 2026-12-28 gece: Faz 2 (ofis, karakter, üç ekip, roller, kahve) ve Faz 3 (Günün Nöbeti, meydan okuma linki, unvan, rozet, ses, paylaşım kartı, zincirleme arıza) yazıldı. Her faz ayrı bir Opus review'undan geçti, bulgular kapatıldı. 189 test yeşil.
-- Hepsi `faz-2` branch'inde. `main` hâlâ Faz 1 (kart oyunu). Oğuzhan Faz 2-3'ü beğenirse `faz-2` main'e alınacak.
-- Sıradaki adım: ROADMAP adım 5, yayın. Remote yok; repo adı ve public/private kararı Oğuzhan'da. Meydan okuma linkleri sayfanın kendi adresini kullandığı için oyun yayınlanmadan başkasında açılmaz.
-- Açık: gerçek telefon, Safari ve Firefox'ta denenmedi. Sesleri kimse duymadı (yalnızca tetiklendikleri test edildi). 568x320'de rakip göstergesi varken en uzun alarm metinleri 8px'e kadar kırpılabiliyor. Denge simülasyona dayanıyor.
+- 2026-12-28: yayında. Repo `github.com/Oguzhan-Turk/nobetci` (public), oyun `https://oguzhan-turk.github.io/nobetci/`. `main`'e her push test, build ve Pages deploy çalıştırır (`.github/workflows/deploy.yml`).
+- `main` Faz 1-3'ün hepsini içerir (ofis, üç ekip, Günün Nöbeti, meydan okuma linki, unvan, rozet, ses). 189 test yeşil. Yerel `faz-2` branch'i `main` ile aynı yerde kaldı, push edilmedi.
+- Bu repoda commit'ler GitHub noreply adresiyle atılır (repo-local `user.email`). Kişisel e-posta public geçmişe girmesin diye; değiştirme.
+- Sıradaki adım: ROADMAP adım 6, gerçek oyunculardan sonra denge ayarı.
+- Açık: canlı adres Claude'un tarayıcısında açılamadı (site izni), yalnızca deploy'un başarılı olduğu doğrulandı. Gerçek telefon, Safari ve Firefox'ta denenmedi. Sesleri kimse duymadı (yalnızca tetiklendikleri test edildi). 568x320'de rakip göstergesi varken en uzun alarm metinleri 8px'e kadar kırpılabiliyor. Denge simülasyona dayanıyor.
 
 ## Doğrulama
 

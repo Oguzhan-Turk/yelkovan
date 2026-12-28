@@ -33,7 +33,7 @@ Bulunamayanlar: Fable 5.2'nin Opus 5.6'yı yönettiği bir ölçüm yok. Resmi b
       Bitti: test ve build yeşil, masaüstü ve mobil genişlikte tam tur oynanıyor, review bulguları kapalı.
 - [x] **4. Faz 3: Kapışma** — Günün Nöbeti, meydan okuma linki, unvan ve rozetler, ses, paylaşım kartı, zincirleme arıza. Tasarım: `docs/game-design-faz-3.md`.
       Bitti: aynı ölçüt; ayrıca bir meydan okuma linki ikinci bir tarayıcı profilinde açılıp oynanıyor.
-- [ ] **5. Yayın** — GitHub repo ve Pages. Repo adı ve public/private kararı Oğuzhan'da; onay olmadan hiçbir şey gönderilmez.
+- [x] **5. Yayın** — 2026-12-28: public repo `Oguzhan-Turk/nobetci`, Pages `https://oguzhan-turk.github.io/nobetci/`. İlk deploy yeşil.
       Bitti: link telefonda açılıyor.
 - [ ] **6. Denge ayarı** — birkaç gerçek oyuncudan sonra spawn ve süre değerleri.
 - [ ] **7. Faz 4 adayları** — canlı çok oyunculu mod, global leaderboard (backend ister), İngilizce. Gerçek oyuncu görmeden başlanmaz.

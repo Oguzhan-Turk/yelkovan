@@ -67,3 +67,9 @@ Her karar "ne" ve "neden" ile yazılır. Yeni karar en alta eklenir.
 - **Profil her yazmada depodan yeniden okunur.** Neden: iki sekme açıkken biri diğerinin ilerlemesini siliyordu.
 - **Kendi linkini yenmek rozet kazandırmaz.** Tarayıcı ürettiği son 30 linki hatırlar.
 - **Denge (zincirleme arıza dahil):** spawn 4 / 3.4 / 2.9 / 2.4 / 2.1 / 1.9 / 1.8 / 1.7 sn; süre 14 / 13.5 / 13 / 11.5 / 10.5 / 9.5 / 9 / 8.5 sn. Simülasyonda 1.2 sn'de okuyan bot %49 kazanıyor; 2.0 sn'de okuyan hiç kazanamıyor ve çoğunlukla 04:00–06:00 arasında bitiyor. Eşik dik; gerçek oyunculardan sonra ayarlanacak.
+
+## 2026-12-28 — Yayın
+
+- **Public repo ve GitHub Pages.** Oğuzhan'ın onayıyla. Neden: meydan okuma linkleri sayfanın kendi adresini kullanıyor; oyun yayınlanmadan link başkasında açılmıyor.
+- **Commit'ler GitHub noreply adresiyle.** Push'tan önce yerel geçmişteki yazar adresi noreply'a çevrildi. Neden: hesapta başka public repo yoktu, kişisel adres ilk kez herkese açık olacaktı. Noreply ile commit'ler yine hesaba sayılır ve istenirse sonradan gerçek adrese dönülebilir; tersi geri alınamaz.
+- **Frontend ekip rengi pembeden mora (`#b9a2ff`) çekildi.** Neden: pembe, "frontend süs işi" klişesine gönderme gibi okunabilirdi. Mor; backend mavisi, mobile yeşili ve durum renklerinden (amber, kırmızı, yeşil) ayrışıyor.
