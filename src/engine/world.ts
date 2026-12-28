@@ -109,8 +109,9 @@ export class World {
     this._target = null;
   }
 
-  /** Walks in a straight line to the closest reachable point. */
+  /** Walks in a straight line to the closest reachable point. Steering wins: ignored while it lasts. */
   walkTo(point: Point): void {
+    if (this.direction !== STILL) return;
     this._target = clampToFloor(point);
   }
 

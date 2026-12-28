@@ -1,6 +1,6 @@
 import { ACTIONS, TEAMS, type Team } from '../engine';
 import { ACTION_INFO, actionIcon } from './actions';
-import { h } from './dom';
+import { h, ignoreOngoingPress } from './dom';
 import { formatScore } from './format';
 import { drawPortrait } from './scene/character';
 import { TEAM_INFO } from './teams';
@@ -11,6 +11,8 @@ export function showStart(
   onStart: (role: Team) => void,
 ): void {
   let chosen = role;
+  const listeners = new AbortController();
+  ignoreOngoingPress(listeners.signal);
 
   const roles = TEAMS.map((team) => {
     const { role: name, color } = TEAM_INFO[team];
@@ -42,6 +44,7 @@ export function showStart(
   );
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    listeners.abort();
     onStart(chosen);
   });
 

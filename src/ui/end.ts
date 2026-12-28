@@ -1,13 +1,13 @@
 import type { World } from '../engine';
 import { ACTION_INFO } from './actions';
-import { h } from './dom';
+import { h, lockUntilQuiet } from './dom';
 import { formatClock, formatScore, formatUptime, shareText } from './format';
 import { drawPortrait } from './scene/character';
 import { copyText } from './storage';
 import { TEAM_INFO } from './teams';
 
-/** Buttons ignore input this long, so frantic last taps do not skip the result. */
-const ARM_DELAY_MS = 600;
+/** Buttons wait for a pause this long, so frantic last taps do not skip the result. */
+const QUIET_MS = 700;
 
 export function showEnd(
   root: HTMLElement,
@@ -18,8 +18,6 @@ export function showEnd(
   const won = game.status === 'won';
   const { worstCategory, worstTeam } = game;
   const { role: roleName, color } = TEAM_INFO[role];
-  const shownAt = performance.now();
-  const armed = () => performance.now() - shownAt > ARM_DELAY_MS;
 
   const title = h('h1', { tabindex: '-1' }, won ? 'Nöbeti devrettin' : 'SLA ihlali — postmortem yazılıyor');
   const subtitle = won
@@ -40,7 +38,6 @@ export function showEnd(
     'aria-label': 'Paylaşım metni',
   });
   copy.addEventListener('click', async () => {
-    if (!armed()) return;
     if (await copyText(share)) {
       copyLabel.textContent = 'Kopyalandı';
       setTimeout(() => (copyLabel.textContent = 'Skoru kopyala'), 2000);
@@ -54,14 +51,13 @@ export function showEnd(
   });
 
   const again = h('button', { type: 'button', class: 'btn btn--primary' }, 'Tekrar');
-  again.addEventListener('click', () => {
-    if (armed()) onRestart();
-  });
+  again.addEventListener('click', onRestart);
 
   const changeRole = h('button', { type: 'button', class: 'btn btn--quiet' }, 'Rol değiştir');
-  changeRole.addEventListener('click', () => {
-    if (armed()) onChangeRole();
-  });
+  changeRole.addEventListener('click', onChangeRole);
+
+  const controls = h('footer', { class: 'end__cta' }, copy, again, changeRole);
+  lockUntilQuiet(controls, QUIET_MS);
 
   const portrait = h('canvas', { class: 'end__portrait', 'aria-hidden': 'true' });
   drawPortrait(portrait, color, 88);
@@ -106,7 +102,7 @@ export function showEnd(
             ),
           ]
         : []),
-      h('footer', { class: 'end__cta' }, copy, again, changeRole),
+      controls,
       fallback,
     ),
   );

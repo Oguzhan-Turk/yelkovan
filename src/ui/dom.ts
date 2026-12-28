@@ -19,3 +19,63 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 export function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
 }
+
+/**
+ * Runs `action` as soon as a finger or the mouse button goes down. Browsers send no
+ * click for a second finger, so waiting for one would lose taps made while another
+ * finger holds the floor. Keyboard and assistive technology still arrive as clicks.
+ */
+export function onPress(el: HTMLElement, action: () => void): void {
+  let pressed = false;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    pressed = true;
+    action();
+  });
+  el.addEventListener('click', (e) => {
+    // Keyboard clicks have detail 0; any other click right after a press is its echo.
+    const echo = pressed && e.detail !== 0;
+    pressed = false;
+    if (!echo) action();
+  });
+}
+
+/**
+ * Keeps controls switched off until the player has stopped tapping and typing for
+ * `pauseMs`. `inert` also covers a press that starts before and ends after the switch.
+ */
+export function lockUntilQuiet(el: HTMLElement, pauseMs: number): void {
+  const listeners = new AbortController();
+  let timer = 0;
+  const wait = (): void => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      el.inert = false;
+      listeners.abort();
+    }, pauseMs);
+  };
+  el.inert = true;
+  for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup'] as const) {
+    window.addEventListener(type, wait, { capture: true, signal: listeners.signal });
+  }
+  wait();
+}
+
+/** Drops the click of a press that began before this call, i.e. on the previous screen. */
+export function ignoreOngoingPress(signal: AbortSignal): void {
+  const begun = new Set<number>();
+  let staleAt = -Infinity;
+  const options = { capture: true, signal };
+  window.addEventListener('pointerdown', (e) => begun.add(e.pointerId), options);
+  window.addEventListener('pointerup', (e) => { if (!begun.delete(e.pointerId)) staleAt = e.timeStamp; }, options);
+  window.addEventListener(
+    'click',
+    (e) => {
+      // The click follows its pointerup at once; the margin covers slow touch devices.
+      if (e.detail === 0 || e.timeStamp - staleAt > 400) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    options,
+  );
+}

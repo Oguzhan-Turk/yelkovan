@@ -38,14 +38,27 @@ describe('alarm catalogue', () => {
     for (const text of Object.values(MISLEADING_DETAILS).flat()) expect(text.length, text).toBeLessThanOrEqual(38);
   });
 
-  it.each(['CPU', 'hafıza'])('never pairs a misleading %s remark with a line quoting that metric', (metric) => {
-    const mentions = (text: string) => text.toLowerCase().includes(metric.toLowerCase());
-    for (const hint of ACTIONS) {
-      if (!MISLEADING_DETAILS[hint].some(mentions)) continue;
-      for (const action of ACTIONS.filter((a) => a !== hint)) {
-        expect(alarmsFor(action).map((a) => a.text).filter(mentions)).toEqual([]);
+  // Why these rules: see MISLEADING_DETAILS. Together they rule out contradictions for every pairing.
+  describe('misleading details', () => {
+    const otherTime = /^(geçen hafta|geçen ay|haftaya)(?=\s)/i;
+    const also = /\s(da|de)(?=[\s.,]|$)/i;
+    const isSafe = (detail: string) => otherTime.test(detail) && !also.test(detail);
+
+    it.each(ACTIONS)('hinting at %s: only talk about another time, unrelated to the incident', (hint) => {
+      expect(MISLEADING_DETAILS[hint].length).toBeGreaterThan(0);
+      expect(MISLEADING_DETAILS[hint].filter((d) => !isSafe(d))).toEqual([]);
+    });
+
+    it('share no time with any alarm line', () => {
+      const times = /geçen hafta|geçen ay|haftaya/i;
+      expect(all.map((a) => a.text).filter((t) => times.test(t))).toEqual([]);
+    });
+
+    it('the rule rejects remarks that did contradict or outweigh a clue', () => {
+      for (const bad of ['CPU da biraz yüksek.', 'Dün de bir test alarmı ötmüştü.', 'Geçen hafta da release çıkmıştı.']) {
+        expect(isSafe(bad), bad).toBe(false);
       }
-    }
+    });
   });
 
   it('only talks about new releases when the answer is rollback', () => {

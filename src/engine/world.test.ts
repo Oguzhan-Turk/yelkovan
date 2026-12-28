@@ -85,6 +85,20 @@ describe('walking', () => {
   });
 });
 
+describe('steering against tapping', () => {
+  it('forgets a tap made while steering', () => {
+    const world = new World(1, 'backend', quiet);
+    world.steer({ x: -1, y: 0 });
+    world.walkToStation('mobile-1');
+    world.advance(0.2);
+    world.steer({ x: 0, y: 0 });
+    const at = world.position;
+    world.advance(1);
+    expect(world.target).toBeNull();
+    expect(world.position).toEqual(at);
+  });
+});
+
 describe('energy and coffee', () => {
   it('runs from full to empty in 75 s and slows walking down to 60%', () => {
     const world = new World(1, 'backend', quiet);
@@ -212,7 +226,15 @@ describe('full shifts', () => {
   });
 
   it('differs with the seed', () => {
-    expect(summary(playBot(12, careful))).not.toEqual(summary(playBot(11, careful)));
+    // Looks at the world alone: the bot has random mistakes of its own, which would hide a fixed seed.
+    const incidents = (seed: number) => {
+      const world = new World(seed, 'backend', patient);
+      world.advance(30);
+      return world.game.incidents.map((i) => `${i.station} ${i.alarm.text}`);
+    };
+    expect(incidents(11)).toHaveLength(6);
+    expect(incidents(11)).toEqual(incidents(11));
+    expect(incidents(12)).not.toEqual(incidents(11));
   });
 
   // Guards the targets in docs/game-design-faz-2.md against careless balance changes.

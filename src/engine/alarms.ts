@@ -210,13 +210,17 @@ export const ALARMS: Readonly<Record<Team, Readonly<Record<Action, readonly Alar
 
 /**
  * Misleading second lines, grouped by the action they hint at. An incident only gets
- * one that hints at a different action. They stay mild so they can distract from the
- * real clue but never overrule or contradict it: a metric named here must not be
- * quoted by alarm lines of another category.
+ * one that hints at a different action.
+ *
+ * A detail must never contradict its alarm or outweigh the real clue. Two rules make
+ * that hold for every pairing, also for lines added later (alarms.test.ts checks them):
+ *   1. A detail opens with another time: "Geçen hafta", "Geçen ay" or "Haftaya". It says
+ *      nothing about tonight, and alarm lines never mention those times.
+ *   2. No "da/de" (also), which would tie it to the current incident.
  */
 export const MISLEADING_DETAILS: Readonly<Record<Action, readonly string[]>> = {
-  restart: ['Dün bir sunucu yeniden başlatılmış.', 'Log\'da eski bir donma kaydı var.', 'Geçen ay da takılan bir şey olmuştu.'],
-  rollback: ['Geçen hafta da release çıkmıştı.', 'Haftaya yeni sürüm varmış.', "Changelog'da yazım hatası var."],
-  scale: ['CPU da biraz yüksek.', 'Dün gece trafik yoğundu.', 'Haftaya kampanya varmış.'],
-  ignore: ['Dün de bir test alarmı ötmüştü.', "Başka bir dashboard da boş.", "Dün staging'de de alarm vardı."],
+  restart: ['Geçen hafta bir sunucu donmuş.', 'Geçen ay bir servis takılmış.', 'Haftaya planlı restart varmış.'],
+  rollback: ['Geçen hafta bir release çıkmış.', 'Geçen ay bir deploy geri alınmış.', 'Haftaya yeni sürüm varmış.'],
+  scale: ['Geçen hafta CPU bir ara yükselmiş.', 'Geçen ay trafik rekoru kırılmış.', 'Haftaya kampanya varmış.'],
+  ignore: ['Geçen hafta bir test alarmı ötmüş.', 'Geçen ay bir dashboard bozulmuş.', "Haftaya staging'de bakım varmış."],
 };

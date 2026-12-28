@@ -38,6 +38,8 @@ export class Scene {
   private readonly ctx: Ctx;
   private readonly background = document.createElement('canvas');
   private scale = 1;
+  /** Last applied size in device pixels; a fresh canvas has a default size of its own. */
+  private pixels = 0;
   private time = 0;
   private effects: Effect[] = [];
   private readonly cat: Cat;
@@ -61,7 +63,8 @@ export class Scene {
   /** Sets the drawing size in CSS pixels; the backing store follows the screen density. */
   resize(side: number): void {
     const pixels = Math.max(1, Math.round(side * (window.devicePixelRatio || 1)));
-    if (pixels === this.canvas.width) return;
+    if (pixels === this.pixels) return;
+    this.pixels = pixels;
     this.scale = pixels / ROOM_SIZE;
     for (const c of [this.canvas, this.background]) {
       c.width = pixels;

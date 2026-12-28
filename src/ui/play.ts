@@ -1,6 +1,6 @@
 import { ACTIONS, type Action, type GameEvent, type Incident, type Point, type World, type WorldEvent } from '../engine';
 import { ACTION_INFO, actionIcon } from './actions';
-import { h, setText } from './dom';
+import { h, onPress, setText } from './dom';
 import { formatClock, formatCost, formatScore, formatUptime } from './format';
 import { createPanel } from './panel';
 import { Scene } from './scene/scene';
@@ -54,7 +54,10 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
   });
   const room = h('div', { class: 'room' }, canvas);
   const scene = new Scene(canvas, world, calm);
-  const panel = createPanel(world, (id) => world.walkToStation(id));
+  const panel = createPanel(world, (id) => {
+    walkPointer = null;
+    world.walkToStation(id);
+  });
   const log = h('p', { class: 'log', role: 'status' }, 'Nöbet sende. Şimdilik sessiz.');
 
   const actionButtons = new Map<Action, HTMLButtonElement>();
@@ -68,7 +71,7 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
       h('span', { class: 'action__hint' }, hint),
       h('kbd', { class: 'key keys-only', 'aria-hidden': 'true' }, String(i + 1)),
     );
-    button.addEventListener('click', () => act(action));
+    onPress(button, () => act(action));
     actionButtons.set(action, button);
   });
   const actions = h('nav', { class: 'actions is-idle', 'aria-label': 'Aksiyonlar' }, ...actionButtons.values());
@@ -252,16 +255,24 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
     world.steer({ x, y });
   }
 
-  function letGo(): void {
+  /** macOS sends no key-up for keys released while Cmd is down, so Cmd lets go of them all. */
+  function releaseKeys(): void {
+    if (held.size === 0) return;
     held.clear();
-    walkPointer = null;
     world.steer({ x: 0, y: 0 });
+  }
+
+  function letGo(): void {
+    walkPointer = null;
+    releaseKeys();
   }
 
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (e.button !== 0) return;
+      // Walking by keys wins over the pointer until the keys are released.
+      if (e.button !== 0 || held.size > 0) return;
+      walkPointer = null;
       const hit = scene.hit(e.clientX, e.clientY);
       if (hit.type === 'station') world.walkToStation(hit.id);
       else if (hit.type === 'coffee') world.walkToCoffee();
@@ -288,11 +299,13 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
   window.addEventListener(
     'keydown',
     (e) => {
+      if (e.key === 'Meta') releaseKeys();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code in DIRECTION_KEYS) {
         e.preventDefault();
-        if (e.repeat) return;
+        if (held.has(e.code)) return;
         held.add(e.code);
+        walkPointer = null;
         steerFromKeys();
         return;
       }
@@ -301,7 +314,14 @@ export function mountPlay(root: HTMLElement, world: World, onEnd: (world: World)
     },
     { signal },
   );
-  window.addEventListener('keyup', (e) => { if (held.delete(e.code)) steerFromKeys(); }, { signal });
+  window.addEventListener(
+    'keyup',
+    (e) => {
+      if (e.key === 'Meta') releaseKeys();
+      else if (held.delete(e.code)) steerFromKeys();
+    },
+    { signal },
+  );
   // Key-up events are lost while the window is in the background.
   window.addEventListener('blur', letGo, { signal });
   document.addEventListener(

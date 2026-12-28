@@ -710,8 +710,64 @@ button {
   }
 }
 
+/* Phones on their side: the room gets the full height, everything else sits next to it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .play {
+    grid-template-columns: minmax(0, calc(100dvh - 16px)) minmax(228px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 4px 12px;
+    padding-block: 8px;
+  }
+  .room {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+  .hud,
+  .console {
+    grid-column: 2;
+  }
+  .console {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .hud__until {
+    display: none;
+  }
+  .panel {
+    height: auto;
+  }
+  .alarm {
+    padding: 8px 10px 4px;
+  }
+  .alarm__text {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  .alarm__detail {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .actions {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .action {
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: 8px;
+    height: 44px;
+  }
+  .action .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .action .key {
+    display: none;
+  }
+}
+
 /* Wide windows: room on the left, panel and actions on the right. */
-@media (min-width: 700px) and (orientation: landscape) {
+@media (min-width: 700px) and (min-height: 501px) and (orientation: landscape) {
   .play {
     max-width: 1240px;
     grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
@@ -926,6 +982,14 @@ button {
   color: var(--muted);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.end__cta {
+  transition: opacity 0.2s;
+}
+
+.end__cta[inert] {
+  opacity: 0.5;
 }
 
 .end__cta .btn {

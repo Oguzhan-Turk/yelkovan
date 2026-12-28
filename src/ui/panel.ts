@@ -1,5 +1,5 @@
 import { STATIONS, type Incident, type World } from '../engine';
-import { h, setText } from './dom';
+import { h, onPress, setText } from './dom';
 import { TEAM_INFO } from './teams';
 
 /** Bubbles, timers and chips all turn red below this share of the time. */
@@ -19,7 +19,7 @@ export function createPanel(world: World, onPickStation: (id: string) => void) {
       h('span', { class: 'chip__name' }, station.name),
       time,
     );
-    el.addEventListener('click', () => onPickStation(station.id));
+    onPress(el, () => onPickStation(station.id));
     return { station, el, time };
   });
   const queue = h('div', { class: 'queue', role: 'group', 'aria-label': 'İstasyonlar' }, ...chips.map((c) => c.el));
