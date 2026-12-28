@@ -39,3 +39,15 @@ Her karar "ne" ve "neden" ile yazılır. Yeni karar en alta eklenir.
 
 - Firefox, Safari ve gerçek telefonda test yapılmadı; yalnızca Chromium (masaüstü ve 375px emülasyon).
 - GitHub Pages workflow'u hiç çalıştırılmadı. Repo ayarında Pages kaynağı "GitHub Actions" seçilmeli.
+
+## 2026-12-28 — Faz 2: karakterli ofis sahnesi ve üç ekip
+
+- **Ne:** Kart ekranı yerine kuşbakışı bir gece ofisi: oyuncu bir karakteri yürütüp alarm veren istasyona gider. Alarmlar Backend, Frontend ve Mobile ekiplerine yayılır. Rol seçimi (Backendci / Frontendci / Mobilci) eklenir. Tasarım: `docs/game-design-faz-2.md`.
+- **Neden:** İlk oynayıştan sonraki geri bildirim: oyun "daha oyun gibi" olmalı, hareket ve karakter içermeli; içerik backend dışındaki geliştiricileri de kapsamalı ve içeriden bilgi gerektirmemeli.
+- **Nasıl:** `faz-2` branch'inde geliştirilir. Faz 1 `main`'de oynanabilir halde kalır; Faz 2 beğenilirse main'e alınır.
+
+## 2026-12-28 — Sahne canvas ile çizilecek (önceki "canvas yok" kararını daraltır)
+
+- **Ne:** Oda ve karakter canvas üzerinde kodla çizilir. HUD, alarm paneli, aksiyon butonları ve menüler DOM'da kalır.
+- **Neden:** Faz 1'de hareket eden bir şey yoktu, DOM yetiyordu. Her karede yer değiştiren karakter, yanıp sönen istasyonlar ve uçan sayılar için canvas daha basit ve akıcı. Metin ve butonların DOM'da kalması okunabilirliği ve erişilebilirliği korur.
+- **Dış asset yok:** görsel dosyası ya da font indirilmez; lisans derdi olmaz, bundle küçük kalır.
