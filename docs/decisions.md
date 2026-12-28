@@ -51,3 +51,10 @@ Her karar "ne" ve "neden" ile yazılır. Yeni karar en alta eklenir.
 - **Ne:** Oda ve karakter canvas üzerinde kodla çizilir. HUD, alarm paneli, aksiyon butonları ve menüler DOM'da kalır.
 - **Neden:** Faz 1'de hareket eden bir şey yoktu, DOM yetiyordu. Her karede yer değiştiren karakter, yanıp sönen istasyonlar ve uçan sayılar için canvas daha basit ve akıcı. Metin ve butonların DOM'da kalması okunabilirliği ve erişilebilirliği korur.
 - **Dış asset yok:** görsel dosyası ya da font indirilmez; lisans derdi olmaz, bundle küçük kalır.
+
+## 2026-12-28 — Faz 3: Kapışma (backend'siz sosyal katman)
+
+- **Ne:** Günün Nöbeti (tarihten seed), meydan okuma linki (sonuç URL'nin `#` kısmında), unvan ve rozetler, sentezlenmiş ses, görsel paylaşım kartı, gecede bir zincirleme arıza. Tasarım: `docs/game-design-faz-3.md`.
+- **Neden:** İstek, oyunun geri getirmesi, insanları konuşturması ve birbirine karşı oynatması. Engine deterministik olduğu için "aynı seed, aynı gece" sunucu olmadan mümkün; iki kişi aynı nöbeti oynayıp sonucu linkle taşıyabiliyor.
+- **Bilinen sınır:** Linkteki skor doğrulanmıyor, kurcalanabilir. Arkadaş arası oyun için kabul edildi; global sıralama gerekirse backend şart (Faz 4 adayı).
+- **Canlı çok oyunculu mod neden yok:** Sunucu ve bağlantı yönetimi ister; yayına çıkıp gerçek oyuncu görmeden bu yatırım yapılmayacak.
