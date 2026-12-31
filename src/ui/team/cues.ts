@@ -58,6 +58,9 @@ const CUES = {
   /** The bell on the reception, and the cat that takes it away. */
   deskBell: 'ding',
   catGrumbles: 'grumble',
+  /** The vacuum cleaner: somebody sits on it, and it wants nobody else. */
+  robotTaken: 'plop',
+  robotRefuses: 'beep',
   /** An owl has turned its head. */
   foretold: 'owl',
   /** The chair, and the wall. */

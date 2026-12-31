@@ -6,7 +6,7 @@ import { OFFICE } from '../../settings/office';
 import {
   EMOTES, LOSSES, toEmote, cleanBuilding, readCard, type AlarmInfo, type BlackoutInfo, type Dot, type FinalFloor, type FinalPerson, type FloorBrief, type Goods, type House, type Mix, type MorningFloor, type Named, type NightNumbers, type NightRules,
   type PastWords,
-  type PersonInfo, type Photo, type RoomEvent, type RoundNews, type Row, type SeasonTable, type ServerMessage, type Visit, type WallRow, type WallTitle,
+  type PersonInfo, type Photo, type Robot, type RoomEvent, type RoundNews, type Row, type SeasonTable, type ServerMessage, type Visit, type WallRow, type WallTitle,
 } from '../../team/protocol';
 import { BUILDING_NAMES, FAREWELLS, NOTICES, TEAM_TITLES, type Farewell, type Notice, type TeamTitle } from '../../team/words';
 import { TEAM } from '../../team/config';
@@ -32,6 +32,12 @@ const int = (v: unknown, low: number, high: number): number | null => (Number.is
 const id = (v: unknown): number | null => int(v, 0, 1e9);
 const isPlace = (v: unknown): v is number => int(v, -3, MAX_FLOORS - 1) !== null;
 const oneOf = <T extends string>(all: readonly T[], v: unknown): T | null => all.find((a) => a === v) ?? null;
+/** The vacuum cleaner of the lobby. One that cannot be read is on its rounds. */
+function robotOf(v: unknown): Robot | null {
+  if (!isObject(v) || !isObject(v.from)) return null;
+  const [since, x, y] = [num(v.since), num(v.from.x, 0, 100), num(v.from.y, 0, 100)];
+  return since === null || x === null || y === null ? null : { by: id(v.by), since, from: { x, y } };
+}
 /** Text of the server's own making: no names, but still nothing that could blow up a layout. */
 const line = (v: unknown, max = 160): string | null => (typeof v === 'string' ? v.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, ' ').slice(0, max) : null);
 const list = (v: unknown, max: number): readonly unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
@@ -441,7 +447,7 @@ const READERS: { readonly [T in ServerMessage['t']]: (f: Fields) => Extract<Serv
     const [now, slices, bell] = [num(f.now), int(f.slices, 0, 99), num(f.bell)];
     if (now === null || slices === null || bell === null) return null;
     const [by, since] = isObject(f.pager) ? [id(f.pager.by), num(f.pager.since)] : [null, null];
-    return { t: 'fun', now, pager: by === null || since === null ? null : { by, since, from: id((f.pager as Fields).from) }, slices, eating: some(f.eating, MAX_PEOPLE, id), bell };
+    return { t: 'fun', now, pager: by === null || since === null ? null : { by, since, from: id((f.pager as Fields).from) }, slices, eating: some(f.eating, MAX_PEOPLE, id), bell, ...(f.robot === undefined ? {} : { robot: robotOf(f.robot) }) };
   },
   people: (f) => {
     const people = some(f.people, MAX_PEOPLE, person);

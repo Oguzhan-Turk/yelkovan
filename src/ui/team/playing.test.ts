@@ -11,7 +11,8 @@ import { NEW_LIFT, type LiftNow } from '../../team/lift';
 import { LOBBY_OBJECTS } from '../../team/lobby-objects';
 import { LOBBY_ROOM, OFFICE_ELEVATOR, lobbyDoors, outside } from '../../team/building';
 import { THINGS, type Thing } from '../../team/things';
-import { DOT, HANDS_SHIFT, type AlarmInfo, type ClientMessage, type FloorBrief, type House, type NightRules, type PersonInfo, type RoomEvent, type ServerMessage } from '../../team/protocol';
+import { DOT, HANDS_SHIFT, type AlarmInfo, type ClientMessage, type FloorBrief, type House, type NightRules, type PersonInfo, type Robot, type RoomEvent, type ServerMessage } from '../../team/protocol';
+import { robotAt } from '../../team/robot';
 import { Party } from '../../team/testing';
 import type { Transport } from '../../team/transport';
 import { Banners } from '../scene/overlays';
@@ -2200,5 +2201,111 @@ describe('in a meeting', () => {
   it('is not lost among those of the others that begin at the same moment', () => {
     upstairs([], { options: { sound, soundMode: () => 'meeting' } });
     expect(rings([alarm(2, { station: theirs }), alarm(1)])).toBe(1);
+  });
+});
+
+describe('the vacuum cleaner in the waiting room', () => {
+  const inLobby = (robot?: Robot | null): void => {
+    knock();
+    welcome();
+    lobby();
+    people(person(ME, { home: null }), person(2, { home: null }));
+    fun(robot);
+    pass(0.2);
+  };
+  const fun = (robot?: Robot | null): void => tell({ t: 'fun', now: now(), pager: null, slices: 8, eating: [], bell: 0, ...(robot === undefined ? {} : { robot }) });
+  const hops = () => line().of('hop').map((m) => m.on);
+  const pressIt = (robot: Robot | null = null): void => {
+    const { x, y } = robotAt(robot, now());
+    pressAt(x, y);
+  };
+  /** Up to it, and the room says that it is ours. */
+  const mount = (): { x: number; y: number } => {
+    pressIt();
+    pass(2.5);
+    const { x, y } = line().of('move').at(-1)!;
+    beat(-1, { p: [[ME, x, y, 100, 0]] });
+    fun({ by: ME, since: now(), from: { x, y } });
+    pass(0.1);
+    return { x, y };
+  };
+
+  it('is boarded once we are next to it, wherever it has got to by then', () => {
+    inLobby(null);
+    pressIt();
+    expect(hops()).toEqual([]);
+    pass(2.5);
+    expect(hops()).toEqual([true]);
+    const { x, y } = line().of('move').at(-1)!;
+    // It has gone on since
+    expect(distance({ x, y }, robotAt(null, now()))).toBeLessThan(6);
+  });
+
+  it('drives to a bare spot at its own pace, and is left with a press on ourselves', () => {
+    inLobby(null);
+    const from = mount();
+    pressAt(50, 64);
+    pass(1);
+    const at = line().of('move').at(-1)!;
+    expect(hops()).toEqual([true]);
+    expect(distance(from, at)).toBeGreaterThan(4);
+    expect(distance(from, at)).toBeLessThanOrEqual(TEAM.lobby.speed * TEAM.lobby.robot.pace * 1.1 + 0.5);
+    pressAt(at.x, at.y - 0.5);
+    expect(hops()).toEqual([true, false]);
+  });
+
+  it('is left by whoever wants to use something', () => {
+    inLobby(null);
+    mount();
+    const { x, y, w, h } = LOBBY_OBJECTS.sofa.tap;
+    pressAt(x + w / 2, y + h / 2);
+    expect(hops()).toEqual([true, false]);
+  });
+
+  it('refuses us with a sound of its own while somebody sits on it or the lift counts, and we stay where we are', () => {
+    const taken: Robot = { by: 2, since: now(), from: { x: 30, y: 75 } };
+    inLobby(taken);
+    played = [];
+    pressIt(taken);
+    pass(1);
+    expect(played).toContain('beep');
+    expect(hops()).toEqual([]);
+    expect(line().of('move')).toEqual([]);
+    fun(null);
+    tell({ t: 'lobby', now: now(), building: 'Sis Han', cats: true, lift: { game: 'night', nights: 3, leaves: now() + 3_000 }, doors: 1 });
+    pressIt();
+    pass(0.5);
+    expect(hops()).toEqual([]);
+  });
+
+  it('is forgotten on the way by whoever chooses a door instead', () => {
+    inLobby(null);
+    tell({ t: 'lobby', now: now(), building: 'Sis Han', cats: true, lift: NEW_LIFT, doors: 3 });
+    pressIt();
+    pass(0.1);
+    page.key('2');
+    pass(3);
+    expect(hops()).toEqual([]);
+    expect(line().of('move').at(-1)).toMatchObject({ x: lobbyDoors(3)[1]!.x, y: 34 });
+  });
+
+  it('that somebody else takes on our way to it says so, and we ask for nothing', () => {
+    inLobby(null);
+    pressIt();
+    pass(0.1);
+    fun({ by: 2, since: now(), from: robotAt(null, now()) });
+    played = [];
+    pass(2);
+    expect(played).toContain('beep');
+    expect(hops()).toEqual([]);
+  });
+
+  it('is only a picture where the room does not know of rides: a message it cannot read would cost us the line', () => {
+    inLobby();
+    pressIt();
+    pass(2.5);
+    expect(hops()).toEqual([]);
+    // The floor under it is as good as any
+    expect(line().of('move').length).toBeGreaterThan(0);
   });
 });

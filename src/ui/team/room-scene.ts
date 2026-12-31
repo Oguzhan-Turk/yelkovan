@@ -10,6 +10,7 @@ import { isLate } from '../../team/lobby-fun';
 import type { Trace } from '../../team/cat';
 import type { Emote, House, PersonInfo, RoomEvent } from '../../team/protocol';
 import { LOBBY_OBJECTS, within } from '../../team/lobby-objects';
+import { robotAt } from '../../team/robot';
 import { OFFER_SPOTS, TOOL_SPOTS, isLoot, type Thing } from '../../team/things';
 import type { Dress } from '../scene/wardrobe';
 import { Cat } from '../scene/cat';
@@ -23,7 +24,7 @@ import { tellOf } from '../scene/tells';
 import {
   BASEMENT_SCALE, FLOOR_PLATE, QUEUE_SLOTS, TagMemory, glance, owlProps, plumageOf, choiceBoxes, drawBasement, drawBodies, drawElevatorChoice, drawEnergy, drawHold, drawLiftLamp, drawOwnRing, drawWaySign, drawLamp, drawLobby, drawOfficeElevator,
   drawQueueFloor, drawQueueNumbers, drawTags, drawTuft, floorColor, floorStatus, frontOf, frontOfThing, LEVER, lanyard, lobbyDoorAt, lobbyDoors, lobbyLife, mugProp, NO_PAST, pastAt, queueProps,
-  beatOf, Chorus, LobbyMotion, dressedAs, UMBRELLA_LIFT, type Guest, type LobbyLife,
+  beatOf, Chorus, LobbyMotion, ON_ROBOT, dressedAs, robotBox, UMBRELLA_LIFT, type Guest, type LobbyLife,
   type EmoteKind, type ElevatorChoice, LOBBY_SCALE, INTERCOM, displayBox, liftPartAt, type LiftLook, type LiftPart, type LobbyElevator, type LobbyPast, type LobbyThing, type SeatWall, type OfficeElevatorState, type Pastime, type SpectatorOwl, type TagView, type TeamPerson,
 } from '../team-art';
 import { drawWhereTo, crateOf, placeOf, spotAt, thingProps } from '../team-art/floor-things';
@@ -36,6 +37,7 @@ import { sleepiness } from './drowsy';
 import { FuseShow } from './fuse';
 import { nearestHand } from './invites';
 import { AGAIN, DeskBell, pressedAgain } from './desk-bell';
+import { RobotShow } from './robot-show';
 import { TagsShow } from './tags-show';
 import { SupportLine } from './support-line';
 import { Spotlight, focusOf } from './spotlight';
@@ -99,13 +101,18 @@ export type Hit =
   | { readonly type: 'wayOut'; readonly front: Point }
   /** The lift in the lobby, or one of the parts over its doors. */
   | { readonly type: 'lift'; readonly part: LiftPart; readonly front: Point }
+  /** The vacuum cleaner of the lobby; also ourselves, while we sit on it. */
+  | { readonly type: 'robot' }
   /** What is on tonight. */
   | { readonly type: 'poster'; readonly front: Point }
   /** A lift in the lobby, the rack over it included: the floor one wants to play on. */
   | { readonly type: 'door'; readonly floor: number }
   /** The lever that mixes the floors. */
   | { readonly type: 'lever' }
-  | { readonly type: 'floor'; readonly point: Point };
+  | { readonly type: 'floor'; readonly point: Point; /** Of something in the lobby that is stood before. */ readonly isFront?: boolean };
+
+/** Whoever rides the vacuum cleaner sits on it with crossed legs, and it does the walking. */
+const onWheels = ({ x, y }: Point): Partial<TeamPerson> => ({ sitting: 'floor', gait: 0, hop: 0, at: { x, y: y - ON_ROBOT } });
 
 /** The doors begin to shut so many seconds before the lifts leave. */
 const SHUTS_S = 1.1;
@@ -182,6 +189,19 @@ export class RoomScene {
     if (isAnswered) this.pickedUpAt = time;
     const begins = line.follow(time, { isAlone: inLobby && this.isShort, isHeld, isKnown });
     return isAnswered ? 'answers' : begins ? 'rings' : null;
+  }
+  /** The vacuum cleaner, where it is drawn. In a room that does not know how to be asked for a ride it is a picture. */
+  private isRobot({ x, y }: Point, margin: number): boolean {
+    const ridden = this.model.fun?.robot;
+    if (ridden === undefined || this.model.me?.watch !== false) return false;
+    const at = this.model.isOnRobot ? this.walker.position : (this.robot.at ?? robotAt(ridden, this.seenAt ?? 0));
+    const box = robotBox(at);
+    return within({ x, y }, { x: box.x - margin, y: box.y - margin, w: box.w + margin * 2, h: box.h + margin * 2 });
+  }
+  private readonly robot = new RobotShow();
+  /** It wants nobody else just now. */
+  refuseRobot(): void {
+    this.robot.refuse();
   }
   private readonly deskBell = new DeskBell();
   private pressedBellAt = -Infinity;
@@ -434,11 +454,15 @@ export class RoomScene {
       const person = waits ? this.meantAt(point, finger) : null;
       const thing = this.model.stage?.t === 'lobby' && !chase ? pastAt(finger ? this.aimed(point) : point, this.past) : null;
       if (person !== null) return { type: 'person', id: person };
+      if (waits && !chase && this.isRobot(point, finger ? 1.6 : 0.5)) return { type: 'robot' };
+      if (waits && someone === this.model.id && this.model.isOnRobot) return { type: 'robot' };
       if (thing) return { type: 'thing', thing, front: frontOfThing(thing, point) };
       if (this.model.stage?.t === 'lobby' && within(point, LOBBY_OBJECTS.intercom.tap)) return { type: 'intercom', front: LOBBY_OBJECTS.intercom.front() };
       if (this.model.stage?.t === 'lobby' && within(point, LOBBY_OBJECTS.wayOut.tap)) return { type: 'wayOut', front: LOBBY_OBJECTS.wayOut.front() };
       if (waits && within(point, LOBBY_OBJECTS.poster.tap)) return { type: 'poster', front: LOBBY_OBJECTS.poster.front() };
-      return door >= 0 ? { type: 'door', floor: door } : { type: 'floor', point: frontOf(point) };
+      if (door >= 0) return { type: 'door', floor: door };
+      const front = frontOf(point);
+      return { type: 'floor', point: front, ...(front !== point && { isFront: true }) };
     }
     if (at === BASEMENT) return Math.abs(point.x - 50) < 11 && point.y > 83 ? { type: 'elevator' } : floor;
     if (this.dawn.morning) return this.dawnHit(point, floor);
@@ -942,7 +966,7 @@ export class RoomScene {
       seen.push([figure.id, place]);
       const age = figure.emote ? (now - figure.emote.at) / 1000 : Infinity;
       if (info.watch) owls.push(at >= 0 ? this.show.owlOf(figure, info.name, own, place, figure.emote?.k === 'meow' ? age : 9, dt) : this.owlOf(figure, info, own, place, pose, age));
-      else people.push({ ...this.personOf(figure, info, own, place, pose, age, at), ...(at === LOBBY && this.hasLever && !info.leaving ? { bib: this.ribbonOf(figure.id, info.seat ?? null), ...this.floorOf(figure.id, info.seat ?? null) } : {}), ...(info.flag && at === LOBBY ? { flag: true } : {}), ...(pose.rested > 0 ? this.pastimeOf(figure.id, doing, now) : {}), ...this.phoneOf(figure.id, now), ...(at >= 0 ? this.show.poseOf(figure, place) : {}), ...(this.dawn.morning ? this.dawn.poseOf(figure.id, now) : {}) });
+      else people.push({ ...this.personOf(figure, info, own, place, pose, age, at), ...(at === LOBBY && this.hasLever && !info.leaving ? { bib: this.ribbonOf(figure.id, info.seat ?? null), ...this.floorOf(figure.id, info.seat ?? null) } : {}), ...(info.flag && at === LOBBY ? { flag: true } : {}), ...(pose.rested > 0 ? this.pastimeOf(figure.id, doing, now) : {}), ...this.phoneOf(figure.id, now), ...(at === LOBBY && figure.id === model.fun?.robot?.by ? onWheels(place) : {}), ...(at >= 0 ? this.show.poseOf(figure, place) : {}), ...(this.dawn.morning ? this.dawn.poseOf(figure.id, now) : {}) });
     }
     this.seen = seen;
     const callouts = this.calloutsNow(using, now, at);
@@ -980,7 +1004,8 @@ export class RoomScene {
     const guests: Guest[] = [];
     for (const figure of model.figures.values()) {
       const info = model.people.get(figure.id);
-      if (!info || info.watch || !info.here) continue;
+      // Whoever rides past something does not use it
+      if (!info || info.watch || !info.here || figure.id === model.fun?.robot?.by) continue;
       const pose = poses.get(figure.id);
       const spot = spots.get(figure.id)!;
       const arrived = pose !== undefined && distance(pose.at, spot) <= 0.02;
@@ -1145,7 +1170,7 @@ export class RoomScene {
     this.lobbyOpen = this.options.calm ? goal : mix(this.lobbyOpen, goal, 1 - Math.exp(-dt * 7));
     const { people, owls } = this.cast(dt, now, LOBBY, { hidden });
     const life = this.life!;
-    this.motion.follow(dt, life, this.seen.filter(([id]) => model.people.get(id)?.watch === false).map(([id, at]) => ({ id, at })), this.options.calm);
+    this.motion.follow(dt, life, this.seen.filter(([id]) => model.people.get(id)?.watch === false && id !== model.fun?.robot?.by).map(([id, at]) => ({ id, at })), this.options.calm);
     const umbrellas = [...life.doing].flatMap(([id, { umbrella }]) => {
       const at = umbrella && this.seen.find(([who]) => who === id)?.[1];
       if (!at || !umbrella) return [];
@@ -1164,7 +1189,11 @@ export class RoomScene {
     const short = stage?.t === 'lobby' && !model.ringing && this.isShort;
     this.calling = this.options.calm ? Number(short) : mix(this.calling, Number(short), 1 - Math.exp(-dt * 3));
     const { calling, ready: bright } = this;
-    drawLobby(ctx, { name: model.building ?? '', elevators, people, owls, life, motion: this.motion, umbrellas, phone: model.fun?.pager == null, chorus, now, past: this.past, ...(model.house?.stranger ? { stranger: true } : {}), ...(this.glintFor ? { glint: this.time - this.glintFor.at } : {}), ...(this.sealAt !== null ? { sealGlint: this.time - this.sealAt } : {}), tags: this.tags, calm: this.options.calm, wall: this.wallOf(dt, now), ...(isDown ? { lift: this.liftLook(now), poster: { game: model.lift.game, twist: model.house?.twist ?? 'plain', age: this.sinceAnswer('poster') } } : {}), intercom: { calling, bell: this.line.bell, isHeld: this.line.isHeld, rung: this.time - this.pickedUpAt, unit: this.unit } }, this.time);
+    const rider = model.fun?.robot?.by ?? null;
+    const robot = this.robot.follow(this.seen.find(([id]) => id === rider)?.[1] ?? robotAt(model.fun?.robot ?? null, now), rider, dt, this.options.calm);
+    const { at: _, ...rides } = robot;
+    const seated = people.map((p) => (p.key === rider ? { ...p, rides } : p));
+    drawLobby(ctx, { name: model.building ?? '', elevators, people: seated, owls, ...(seated.some((p) => p.rides) ? {} : { robot }), life, motion: this.motion, umbrellas, phone: model.fun?.pager == null, chorus, now, past: this.past, ...(model.house?.stranger ? { stranger: true } : {}), ...(this.glintFor ? { glint: this.time - this.glintFor.at } : {}), ...(this.sealAt !== null ? { sealGlint: this.time - this.sealAt } : {}), tags: this.tags, calm: this.options.calm, wall: this.wallOf(dt, now), ...(isDown ? { lift: this.liftLook(now), poster: { game: model.lift.game, twist: model.house?.twist ?? 'plain', age: this.sinceAnswer('poster') } } : {}), intercom: { calling, bell: this.line.bell, isHeld: this.line.isHeld, rung: this.time - this.pickedUpAt, unit: this.unit } }, this.time);
     if (calling <= 0.01 && bright <= 0.01) return;
     // Everything else steps back a little: the one thing to do first is the support line, or it is the lift
     const { width, height } = ctx.canvas;

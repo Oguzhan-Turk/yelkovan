@@ -11,7 +11,7 @@ export type SoundName =
   | 'lightOn' | 'intro' | 'press' | 'pause' | 'resume' | 'tick'
   | 'meow' | 'purr' | 'toot' | 'lamp' | 'squeak' | 'plop'
   | 'taken' | 'fitted' | 'lost' | 'passed' | 'streak' | 'streakOut' | 'owl' | 'bump' | 'thrownOut'
-  | 'doors' | 'rideUp' | 'rideDown' | 'arrived' | 'phone' | 'ding' | 'bell' | 'grumble'
+  | 'doors' | 'rideUp' | 'rideDown' | 'arrived' | 'phone' | 'ding' | 'bell' | 'grumble' | 'beep'
   | 'showsStopped' | 'showsNew' | 'showsMuch' | 'showsNothing';
 
 export interface Note {
@@ -245,6 +245,12 @@ export const SOUNDS: Readonly<Record<SoundName, (ask: Ask) => readonly Note[]>> 
     { freq: 178 - i * 5, to: 168 - i * 5, at: i * 0.052, length: 0.06, wave: 'triangle', volume: 0.5 + 0.5 * Math.sin(((i + 0.5) / 8) * Math.PI), attack: 0.02, release: 0.035 }
   )),
 
+  // The vacuum cleaner says no: two small notes down, of a creature with a very small loudspeaker
+  beep: () => [
+    { freq: hz('E5'), at: 0, length: 0.075, wave: 'triangle', volume: 0.8, attack: 0.006, release: 0.03 },
+    { freq: hz('A4'), at: 0.115, length: 0.13, wave: 'triangle', volume: 0.7, attack: 0.006, release: 0.06 },
+  ],
+
   // The switch goes over (snap, then the thock of the box behind it), and a lamp warms up
   lightOn: () => [
     { freq: 1700, at: 0, length: 0.022, wave: 'noise', volume: 1.3, attack: 0.003 },
@@ -369,7 +375,7 @@ export const PURPOSE: Readonly<Record<SoundName, 'signal' | 'colour'>> = {
   rest: 'colour', hour: 'colour', foghorn: 'colour', lightOn: 'colour', intro: 'colour', press: 'colour', pause: 'colour', resume: 'colour', tick: 'colour',
   meow: 'colour', purr: 'colour', toot: 'colour', lamp: 'colour', squeak: 'colour', plop: 'colour',
   taken: 'colour', fitted: 'colour', lost: 'colour', passed: 'colour', streak: 'colour', streakOut: 'colour', owl: 'colour', bump: 'colour', thrownOut: 'colour',
-  doors: 'colour', rideUp: 'colour', rideDown: 'colour', arrived: 'colour', phone: 'colour', ding: 'colour', bell: 'colour', grumble: 'colour',
+  doors: 'colour', rideUp: 'colour', rideDown: 'colour', arrived: 'colour', phone: 'colour', ding: 'colour', bell: 'colour', grumble: 'colour', beep: 'colour',
   showsStopped: 'colour', showsNew: 'colour', showsMuch: 'colour', showsNothing: 'colour',
 };
 
@@ -393,7 +399,7 @@ export const LEVEL: Readonly<Record<SoundName, number>> = {
   // Quieter than what matters: nobody is waiting for these
   meow: 0.042, purr: 0.06, toot: 0.039, lamp: 0.053, squeak: 0.026, plop: 0.025,
   taken: 0.075, fitted: 0.12, lost: 0.09, passed: 0.12, streak: 0.05, streakOut: 0.087, owl: 0.076, bump: 0.14, thrownOut: 0.165,
-  doors: 0.09, rideUp: 0.03, rideDown: 0.03, arrived: 0.09, phone: 0.05, ding: 0.024, bell: 0.085, grumble: 0.042,
+  doors: 0.09, rideUp: 0.03, rideDown: 0.03, arrived: 0.09, phone: 0.05, ding: 0.024, bell: 0.085, grumble: 0.042, beep: 0.051,
   showsStopped: 0.09, showsNew: 0.05, showsMuch: 0.05, showsNothing: 0.05,
 };
 

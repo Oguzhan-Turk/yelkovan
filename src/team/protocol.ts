@@ -1,4 +1,4 @@
-import { ACTIONS, type Action, type ConditionKind, type Perk } from '../engine';
+import { ACTIONS, type Action, type ConditionKind, type Perk, type Point } from '../engine';
 import { isPlayerId, MAX_FORMER_IDS } from '../meta/buildings';
 import { cleanName, MAX_NAME_LENGTH } from '../meta/challenge';
 import { toLook, type Look } from '../meta/look';
@@ -95,6 +95,8 @@ export type ClientMessage =
   | { readonly t: 'put' }
   /** Once more on the intercom of the lobby, by whoever stands at it: another co-worker. */
   | { readonly t: 'buzz' }
+  /** Onto the vacuum cleaner of the lobby, by whoever is next to it, or down again. */
+  | { readonly t: 'hop'; readonly on: boolean }
   /** The hidden cat has stood still at a prank spot for long enough; `station` only for fur. */
   | { readonly t: 'prank'; readonly k: PrankKind; readonly station: string | null }
   /** The hidden cat, with a guest on its floor, has stood still next to something a guest could take: it is gone, and who was it? */
@@ -203,6 +205,7 @@ const READERS: { readonly [T in ClientMessage['t']]: (f: Fields) => Extract<Clie
   meet: ({ id }) => (isInt(id, 0, 1e6) ? { t: 'meet', id } : null),
   put: () => ({ t: 'put' }),
   buzz: () => ({ t: 'buzz' }),
+  hop: ({ on }) => (isBool(on) ? { t: 'hop', on } : null),
   purr: () => null,
   vote: () => null,
   accuse: () => null,
@@ -651,6 +654,13 @@ export interface PastWords {
   readonly titles: readonly (readonly [title: TitleId, names: readonly string[]])[];
 }
 
+/** The vacuum cleaner of the lobby, once somebody has ridden it (robot.ts): who sits on it, or null since `since`, and where it was then. */
+export interface Robot {
+  readonly by: number | null;
+  readonly since: Moment;
+  readonly from: Point;
+}
+
 /** The little that the lobby has to count for everybody (lobby-fun.ts). All else follows from where people stand. */
 export interface LobbyFun {
   /** Who has the phone, since when, and who had it before; null while it is at the reception. */
@@ -660,6 +670,8 @@ export interface LobbyFun {
   readonly eating: readonly number[];
   /** When the cat brings the bell back; 0 while it is there. */
   readonly bell: Moment;
+  /** Null: nobody has ridden it yet. Missing: a room from before one could, which would not know what a `hop` is. */
+  readonly robot?: Robot | null;
 }
 
 export type ServerMessage =

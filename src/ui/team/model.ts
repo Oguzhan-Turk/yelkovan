@@ -134,6 +134,10 @@ export class TeamModel {
   refusals = 0;
   /** What the lobby counts, while we are there. */
   fun: LobbyFun | null = null;
+  /** We sit on the vacuum cleaner of the waiting room. */
+  get isOnRobot(): boolean {
+    return this.fun?.robot?.by === this.id;
+  }
   /** Who carries the phone of the waiting room through this round. */
   pager: number | null = null;
   people: ReadonlyMap<number, PersonInfo> = new Map();

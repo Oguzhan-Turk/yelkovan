@@ -308,6 +308,21 @@ export const TEAM = {
       /** Whoever has it and does not take a step for so long is not playing: it goes back by itself. */
       idleMs: 15_000,
     },
+    /** The vacuum cleaner (robot.ts): one can ride it. */
+    robot: {
+      /** Once round on its own. */
+      lapMs: 35_700,
+      /** With somebody on it, as a share of `speed`. */
+      pace: 0.32,
+      /** On its way back to its rounds, units a second. */
+      homeSpeed: 9,
+      /** Whoever says they get on has to be this close: the room knows them a moment late, and it moves. */
+      reach: 5,
+      /** After a ride it stands for a moment; so long nobody else gets on. */
+      restMs: 700,
+      /** Whoever sits on it and goes nowhere for so long has had their turn. */
+      idleMs: 30_000,
+    },
   },
   /** The lift of the lobby (lift.ts). */
   lift: {

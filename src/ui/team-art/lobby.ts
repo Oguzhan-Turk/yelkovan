@@ -16,8 +16,8 @@ import type { Twist } from '../../team/week';
 import { softGlow } from './light';
 import { BUILDING } from '../../content/building';
 import { FLAG_WORDS } from '../../content/flag';
-import { drawRobot, type Dress } from '../scene/wardrobe';
-import { SNACK_COLORS, can, owlProps, drawBodies, drawBust, drawTags, type EmoteKind, type Prop, type TagView, type TeamPerson } from './people';
+import { type Dress } from '../scene/wardrobe';
+import { SNACK_COLORS, can, owlProps, drawBodies, drawBust, drawTags, paintRobot, type EmoteKind, type Prop, type RobotLook, type TagView, type TeamPerson } from './people';
 import { LOBBY_OBJECTS, within, type LobbyObject } from '../../team/lobby-objects';
 import type { Box } from './tags';
 import { SANS, cleanText, fit, write } from './text';
@@ -74,6 +74,8 @@ export interface LobbyState {
   /** What is going on with the furniture, and how far it has got. Without it nobody uses any. */
   readonly life?: LobbyLife;
   readonly motion?: LobbyMotion;
+  /** The vacuum cleaner on its own; under somebody it is theirs (`TeamPerson.rides`). */
+  readonly robot?: { readonly at: Point } & RobotLook;
   /** Umbrellas over those who hold one: the hand, for how many, and since when. */
   readonly umbrellas?: readonly { readonly at: Point; readonly wide: boolean; readonly age: number }[];
   /** The phone of the watch is at the reception. */
@@ -144,7 +146,7 @@ export function drawLobby(ctx: Ctx, state: LobbyState, time: number): void {
   const props: Prop[] = [
     ...(state.stranger ? [askingBook(t, calm)] : []),
     ...stills(life.plants, calm), pizzaProp(life.slices), phoneAtHome(phone), ...(gone ? [] : [BELL]), diceProp(life.tavla, now, calm), mirrorBall(motion, now, calm), growing(past.plant, life.plants.door, calm), tankProp(life.fish, motion, t, calm),
-    robot(t, calm), sleeper(rung, stolen, gone, t, calm), ...owlProps(owls, LOBBY_SCALE),
+    ...(state.robot ? [robot(state.robot)] : []), sleeper(rung, stolen, gone, t, calm), ...owlProps(owls, LOBBY_SCALE),
     ...umbrellas.map(({ at, wide, age }): Prop => ({ y: at.y + 0.02, alive: true, covers: { x: at.x - 6.6, y: at.y - 21, w: 13.2, h: 21 }, draw: (c) => drawUmbrellaOver(c, at.x, at.y - 4.2, wide, age, calm) })),
   ];
   if (over?.left != null) drawCount(ctx, over.left, calm);
@@ -892,14 +894,9 @@ function drawVending(ctx: Ctx, time: number, calm: boolean, { cans, stuck, spill
 }
 
 /** The vacuum does its rounds. Somebody has given it eyes. */
-function robot(time: number, calm: boolean): Prop {
-  const lap = calm ? 0.3 : (time * 0.028) % 1;
-  const angle = lap * Math.PI * 2;
-  // Between the players and the bench, and round the plant
-  const x = 49 + Math.cos(angle) * 14;
-  const y = 86.4 + Math.sin(angle) * 1.6;
-  return { y: y + 0.6, covers: { x: x - 3, y: y - 2.6, w: 6, h: 5 }, alive: true, draw: (ctx) => drawRobot(ctx, x, y, -Math.sin(angle) * 0.25) };
-}
+const robot = ({ at, ...look }: NonNullable<LobbyState['robot']>): Prop => ({ y: at.y + 0.6, covers: robotBox(at), alive: true, draw: (ctx) => paintRobot(ctx, at, look) });
+/** What it takes of the picture. */
+export const robotBox = ({ x, y }: Point): Box => ({ x: x - 3, y: y - 2.6, w: 6, h: 5 });
 
 /** 0 asleep on the reception .. 1 sitting up, `age` seconds after somebody stopped at the bell. */
 function awake(age: number, calm: boolean): number {

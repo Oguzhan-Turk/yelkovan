@@ -10,6 +10,8 @@ import { BASEMENT, BASEMENT_ROOM, LOBBY, LOBBY_ROOM, OFFICE_ELEVATOR, RIDING, be
 import { TEAM } from '../../team/config';
 import type { LiftSetting } from '../../team/lift';
 import { hasteOf } from '../../team/lobby-fun';
+import { LOBBY_OBSTACLES } from '../../team/lobby-objects';
+import { robotAt } from '../../team/robot';
 import type { ClientMessage, Emote, LobbyFun, PersonInfo, RoomEvent, ServerMessage } from '../../team/protocol';
 import { STANDING, chairPace, isLoot, isTool, roll, type Roll, type Thing } from '../../team/things';
 import { NOTICES } from '../../team/words';
@@ -37,7 +39,7 @@ import { openPersonCard } from './person-card';
 import { Director } from './director';
 import { fallsTo } from './duty';
 import { FUSE_S } from './fuse';
-import { groundOf } from './geometry';
+import { groundOf, isInside } from './geometry';
 import { HousePicture } from './house-picture';
 import type { HouseWindows } from './house-windows';
 import type { Dress } from '../scene/wardrobe';
@@ -537,7 +539,9 @@ export function createPlayView({ model, now, send, sound, soundMode, onSoundMode
   }
 
   /** The phone has gone from hand to hand, or home. */
-  function onFun({ pager: before }: LobbyFun): void {
+  function onFun({ pager: before, robot: ridden }: LobbyFun): void {
+    const rider = model.fun?.robot?.by ?? null;
+    if (rider !== null && rider !== ridden?.by) playCue(sound, 'robotTaken', 1, rider === model.id);
     const pager = model.fun?.pager ?? null;
     if (pager?.by === before?.by && pager?.since === before?.since) return;
     const { taken, yours, back } = LOBBY_FUN.pager;
@@ -814,6 +818,7 @@ export function createPlayView({ model, now, send, sound, soundMode, onSoundMode
     if (model.here.at !== RIDING) sat = model.figure?.is('riding') === true;
     if (canWalk()) {
       chase();
+      followRobot(moment);
       // In strides, so that a slow page walks as fast as any other and still not through a wall
       for (let left = dt; left > 1e-9; left -= STRIDE_S) walker.advance(Math.min(left, STRIDE_S), speed(), moment);
       const { figure } = model;
@@ -887,6 +892,57 @@ export function createPlayView({ model, now, send, sound, soundMode, onSoundMode
   function handOver(): void {
     const id = canWalk() ? scene.handyFor() : null;
     if (id !== null) approach(id);
+  }
+  // --- The vacuum cleaner -----------------------------------------------------------------
+
+  /** We are on our way to it: it does not wait. */
+  let wantsRobot = false;
+  /** Next to it is on it, for whoever sees it. */
+  const ON_IT = 1.2;
+  /** Up to it and onto it; from its back, down again and a step aside. Taken, it says so by itself. */
+  function pressRobot(): void {
+    if (model.isOnRobot) {
+      getOff();
+      const { x, y } = walker.position;
+      const { floor } = LOBBY_ROOM;
+      const beside = [{ x: x + 5, y }, { x: x - 5, y }, { x, y: y - 5 }].find((p) => isInside(p, floor) && !LOBBY_OBSTACLES.some((o) => isInside(p, o)));
+      return walker.walkTo(beside ?? { x, y });
+    }
+    if (model.fun?.robot?.by != null || model.lift.leaves !== undefined) return refuseRobot();
+    wantsRobot = true;
+  }
+  function refuseRobot(): void {
+    scene.refuseRobot();
+    playCue(sound, 'robotRefuses');
+  }
+  function getOff(): void {
+    if (!model.isOnRobot) return;
+    // It stays where we get down
+    walker.report(now());
+    send({ t: 'hop', on: false });
+  }
+  function followRobot(moment: number): void {
+    if (!wantsRobot) return;
+    const robot = model.fun?.robot;
+    if (!isLobby() || walker.steering || robot === undefined || model.isOnRobot) {
+      wantsRobot = false;
+      return;
+    }
+    if (robot?.by != null || model.lift.leaves !== undefined) {
+      wantsRobot = false;
+      return refuseRobot();
+    }
+    const at = robotAt(robot, moment);
+    if (distance(walker.position, at) > ON_IT) {
+      if (!walker.target || distance(walker.target, at) > ON_IT / 2) walker.walkTo(at);
+      return;
+    }
+    // It still catches its breath from the last one
+    if (robot && moment - robot.since <= TEAM.lobby.robot.restMs) return;
+    wantsRobot = false;
+    walker.stop();
+    walker.report(moment);
+    send({ t: 'hop', on: true });
   }
   /** What we hold is left where we stand. */
   function putDown(): void {
@@ -1039,6 +1095,8 @@ export function createPlayView({ model, now, send, sound, soundMode, onSoundMode
   /** That is the floor we want to play on: our tag goes there, and so do we. While another game is chosen it is only a way to go. */
   function goToDoor(door: number): void {
     if (door >= model.doors) return;
+    wantsRobot = false;
+    getOff();
     releaseKeys();
     walkPointer = null;
     if (!model.isCat && model.lift.game === 'night' && model.doors > 1) {
@@ -1530,7 +1588,7 @@ export function createPlayView({ model, now, send, sound, soundMode, onSoundMode
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || held.size > 0 || !canWalk()) return;
     walkPointer = null;
-    wantsLift = wantsOut = wantsLine = false;
+    wantsLift = wantsOut = wantsLine = wantsRobot = false;
     wantsThing = null;
     if (isLobby()) lobbyPanel.close();
     // The camera is still on its way: whoever presses now wants to be there, and has not aimed at anything
@@ -1550,6 +1608,9 @@ export function createPlayView({ model, now, send, sound, soundMode, onSoundMode
       if (at && !model.isGuest) return walker.walkTo(beside(at, walker.position, WITH));
     }
     if (hit.type === 'self') return putDown();
+    if (hit.type === 'robot') return pressRobot();
+    // On wheels to a bare spot, on foot to everything that wants to be used
+    if (hit.type === 'intercom' || hit.type === 'wayOut' || hit.type === 'thing' || (hit.type === 'lift' && (hit.part === 'call' || hit.part === 'lintel')) || (hit.type === 'floor' && hit.isFront)) getOff();
     if (hit.type === 'intercom') return useLine(hit.front);
     if (hit.type === 'lift') {
       if (hit.part === 'call' || hit.part === 'lintel') walker.walkTo(hit.front);
@@ -1639,7 +1700,7 @@ export function createPlayView({ model, now, send, sound, soundMode, onSoundMode
       held.add(e.code);
       walkPointer = null;
       leaveOff();
-      wantsLift = wantsOut = wantsLine = false;
+      wantsLift = wantsOut = wantsLine = wantsRobot = false;
       steer();
       return;
     }

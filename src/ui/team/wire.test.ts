@@ -194,3 +194,14 @@ describe('reading the server', () => {
     expect(readServer(decodeServer('{"t":"bye","why":"version"}'))).toEqual({ t: 'bye', why: 'version' });
   });
 });
+
+describe('the vacuum cleaner', () => {
+  const read = (robot: unknown) => readServer({ t: 'fun', now: 9, pager: null, slices: 8, eating: [], bell: 0, robot });
+  it('is told as it is, and one that makes no sense is on its rounds', () => {
+    for (const robot of [null, { by: 3, since: 5, from: { x: 40.2, y: 86 } }, { by: null, since: 5, from: { x: 40.2, y: 86 } }]) expect(read(robot)).toMatchObject({ robot });
+    for (const robot of [7, 'x', [], {}, { by: 3 }, { by: 3, since: 5, from: { x: 'a', y: 1 } }, { by: 3, since: 5, from: { x: 4000, y: 1 } }]) expect(read(robot)).toMatchObject({ robot: null });
+  });
+  it('is not made up where the room does not speak of it', () => {
+    expect(read(undefined)).not.toHaveProperty('robot');
+  });
+});

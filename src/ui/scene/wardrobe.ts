@@ -48,15 +48,24 @@ export function withHeadroom(ctx: Ctx, at: Point, { wear }: Dress, draw: () => v
 
 // --- At the feet -----------------------------------------------------------------
 
-export function drawRobot(ctx: Ctx, x: number, y: number, look: number, shut = 0): void {
+/**
+ * `away` 0..1: it turns its back on somebody, and its eyes go round the edge with it. `load` 0..1: somebody sits on
+ * it, and it looks out from under them.
+ */
+export function drawRobot(ctx: Ctx, x: number, y: number, look: number, shut = 0, { away = 0, load = 0 }: { readonly away?: number; readonly load?: number } = {}): void {
   disc(ctx, x, y + 0.6, 2.8, 1.3, 'rgba(5, 8, 18, 0.45)');
   disc(ctx, x, y, 2.7, 1.6, '#39435f');
   disc(ctx, x, y - 0.5, 2.6, 1.5, '#dfe5f2');
   disc(ctx, x, y - 0.6, 1.4, 0.7, '#b4c0d6');
+  const eyes = y - 1.5 + load * 1.35;
   for (const d of [-0.7, 0.7]) {
     const open = 1 - shut * 0.85;
-    disc(ctx, x + d, y - 1.5, 0.6, 0.65 * open, '#ffffff');
-    disc(ctx, x + d + look, y - 1.4, 0.28, 0.32 * open, INK);
+    // Round to the far side, where they are narrow, and then out of sight
+    const wide = Math.max(0, 1 - away * 1.25);
+    if (wide === 0) continue;
+    const at = x + d * wide + away * 2;
+    disc(ctx, at, eyes, 0.6 * wide, 0.65 * open, '#ffffff');
+    disc(ctx, at + look * wide, eyes + 0.1, 0.28 * wide, 0.32 * open, INK);
   }
 }
 

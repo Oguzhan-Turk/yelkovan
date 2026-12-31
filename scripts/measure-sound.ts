@@ -35,7 +35,7 @@ const ACTIONS = ['didRestart', 'didRollback', 'didScale', 'didIgnore', 'didGull'
 const STATIONS = ['odeme', 'giris', 'ana-sayfa', 'arama', 'uygulama', 'bildirim', 'fener', 'duduk', 'jenerator', 'pompa', 'telsiz', 'iskele'];
 const TICKS = ['press', 'tick', 'hurry'];
 /** What the picture behind the menu answers with. Nobody waits for these, so they stay below everything that matters. */
-const QUIET = ['doors', 'rideUp', 'rideDown', 'arrived', 'phone', 'ding', 'bell', 'grumble', 'taken', 'streak', 'meow', 'purr', 'toot', 'lamp', 'squeak', 'plop'];
+const QUIET = ['doors', 'rideUp', 'rideDown', 'arrived', 'phone', 'ding', 'bell', 'grumble', 'beep', 'taken', 'streak', 'meow', 'purr', 'toot', 'lamp', 'squeak', 'plop'];
 /** What the lantern finds, on the trial night (src/proto). As quiet as those. */
 const SHOWS = ['showsStopped', 'showsNew', 'showsMuch', 'showsNothing'];
 /** Shorter than this, in milliseconds, a beginning is a prick. */

@@ -11,7 +11,7 @@ export { LOBBY_OBJECTS, LOBBY_OBSTACLES, frontOf } from '../../team/lobby-object
 export { LobbyMotion, UMBRELLA_LIFT, beatOf } from './lobby-fun-art';
 export { Chorus, lobbyLife, type Guest, type LobbyLife, type Pastime } from './lobby-life';
 export { NO_PAST, frontOfThing, pastAt, type LobbyPast, type LobbyThing } from './lobby-past';
-export { EMOTES, owlProps, drawBodies, drawEmote, drawEnergy, drawOwnRing, drawPerson, drawTags, drawTeam, dressedAs, figureOf, type Cheer, type EmoteKind, type Prop, type TagView, type TeamPerson } from './people';
+export { EMOTES, owlProps, ON_ROBOT, drawBodies, drawEmote, drawEnergy, drawOwnRing, drawPerson, drawTags, drawTeam, dressedAs, figureOf, type Cheer, type EmoteKind, type Prop, type TagView, type TeamPerson } from './people';
 export { UNMASK, drawHold, drawLamp, drawResident, drawTuft, drawUnmasking, mugProp } from './pranks';
 export { drawRooftop, renderRooftopPhoto, type PhotoOwl, type PhotoPerson, type RooftopState } from './rooftop';
 export { PHOTO } from './roof-layout';

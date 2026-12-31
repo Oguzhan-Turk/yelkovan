@@ -4,7 +4,7 @@ import { PER_UNIT, drawFigure, type Figure, type Gesture } from '../kit/figure';
 import type { Point } from '../../engine';
 import { box, clamp01, disc, fade, noise, roundedPath, shade, type Ctx } from '../scene/paint';
 import { accentOf, dressedAs, extraOf, hash, type Worn } from '../scene/extras';
-import { isTall, type Dress } from '../scene/wardrobe';
+import { drawRobot, isTall, type Dress } from '../scene/wardrobe';
 import type { Thing } from '../../team/things';
 import { heart } from './cats';
 import { drawHoot, drawOwlTag, drawSpectatorOwl, owlWish, type SpectatorOwl, type Tag } from './owl';
@@ -24,6 +24,17 @@ export type EmoteKind = (typeof EMOTES)[number];
 
 /** Which arm is up. */
 export type Cheer = 'left' | 'right' | 'both';
+
+/** What the vacuum cleaner does with its eyes. `look` -1..1: to the side; `away` 0..1: turned from whoever wants it; `load` 0..1: somebody sits on it. */
+export interface RobotLook {
+  readonly look: number;
+  readonly shut: number;
+  readonly away: number;
+  readonly load: number;
+}
+/** Whoever sits on it is so much higher than on the floor. */
+export const ON_ROBOT = 1.5;
+export const paintRobot = (ctx: Ctx, { x, y }: Point, { look, shut, away, load }: RobotLook): void => drawRobot(ctx, x, y, look * 0.25, shut, { away, load });
 
 export interface TeamPerson extends Dress {
   /** Stable for the whole round; picks the accessory. */
@@ -87,6 +98,8 @@ export interface TeamPerson extends Dress {
   readonly faded?: boolean;
   /** Sits on the office chair and rolls. */
   readonly chair?: boolean;
+  /** Sits on the vacuum cleaner of the waiting room, which looks like this (scene/wardrobe.ts, `drawRobot`). */
+  readonly rides?: RobotLook;
   /** 1..0: has been handed something and runs on the swing of it. */
   readonly swing?: number;
   /** Hood of their own hoodie, up: 0 not at all .. 1; below 0 it is pulled off again. */
@@ -541,6 +554,8 @@ const touches = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w 
 
 function bodyOf(person: TeamPerson, time: number, scale: number, calm: boolean): Prop {
   const { x, y } = person.at;
+  // On the wheels: they are before or behind something as those are
+  const feet = { x, y: y + (person.rides ? ON_ROBOT : 0) };
   // Room for a pal on either side of the feet, and for a light in the hand
   const [left, right] = person.wear ? [10, 13] : [7.5, 7.5];
   const figure = (ctx: Ctx): void => {
@@ -552,9 +567,10 @@ function bodyOf(person: TeamPerson, time: number, scale: number, calm: boolean):
     ctx.restore();
   };
   return {
-    y, alive: true, covers: { x: x - left * scale, y: y - 24 * scale, w: (left + right) * scale, h: 27.5 * scale },
+    y: feet.y, alive: true, covers: { x: x - left * scale, y: y - 24 * scale, w: (left + right) * scale, h: 27.5 * scale },
     draw(ctx) {
-      if (person.own) drawOwnRing(ctx, person.at, time, scale, calm);
+      if (person.own) drawOwnRing(ctx, feet, time, scale, calm);
+      if (person.rides) paintRobot(ctx, feet, person.rides);
       figure(ctx);
     },
     ...(person.own && {

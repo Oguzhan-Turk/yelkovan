@@ -10,7 +10,7 @@ import { FLAG, floorsFor, TEAM } from './config';
 import { dealt, finalSeats, isStale, mixed, moveTo, pastAfter, pastWith, type Player } from './doors';
 import { handedTo, holderOf, isDue, signOf } from './flag';
 import { Floor } from './floor';
-import { hasteOf, NEW_FUN, stepFun, toldOf, untilFun, type FunState, type Walker } from './lobby-fun';
+import { hasteOf, hopOff, hopOn, NEW_FUN, stepFun, toldOf, untilFun, type FunState, type Walker } from './lobby-fun';
 import { blackoutMoment, blackoutNight, mercyAfter, offerTools, planTeamNight, tallyVotes, teamSurprise } from './night';
 import { Bucket } from './gate';
 import { printedStats } from './gazette';
@@ -678,6 +678,8 @@ export class Room {
         return;
       case 'buzz':
         return this.buzz(person);
+      case 'hop':
+        return this.hop(person, message.on);
       case 'hide':
         return this.hide(person, message.thing);
       case 'prank':
@@ -1049,6 +1051,7 @@ export class Room {
       this.lift = { leaves: Math.max(this.time, this.mixEnds) + TEAM.lift.countMs, waitingSince: null };
       this.starter = person.id;
       if (this.dialled.game === 'night') this.dealRest();
+      this.setFun(hopOff(this.fun, this.time));
     } else return this.note(person, 'too-few');
     this.tellLobby();
   }
@@ -1519,6 +1522,21 @@ export class Room {
     if (pager?.since !== held?.since) this.handed = pager && [pager.by, pager.from].every((id) => id !== null && this.people.get(id)?.bot != null) ? this.handed + 1 : 0;
     if (JSON.stringify(toldOf(this.fun)) !== JSON.stringify(before)) this.tellFun();
     this.stepLift();
+  }
+
+  /** Onto the vacuum cleaner, or down again. While the lift counts nobody gets on: everybody walks to their door. */
+  private hop(person: Person, on: boolean): void {
+    if (this._phase !== 'lobby') return;
+    const walker = this.walkers().find((p) => p.id === person.id);
+    if (!walker || (on ? this.lift.leaves !== null : this.fun.robot?.by !== person.id)) return;
+    this.setFun(on ? hopOn(this.fun, walker, this.time) : hopOff(this.fun, this.time));
+    // What they have got down beside is theirs to use now
+    this.playFun();
+  }
+  private setFun(next: FunState): void {
+    if (next === this.fun) return;
+    this.fun = next;
+    this.tellFun();
   }
 
   private tellFun(to: readonly number[] = this.hereIds()): void {
@@ -2556,7 +2574,9 @@ export class Room {
     return {
       room: {
         // To the minute is near enough, and nobody's step has to be written down for it
-        seed, round, phase, sitting, heardAt: Math.floor(this.heardAt / 60_000) * 60_000, evening, cats, loot: this.loot, owner, banned: [...this.banned], ...(this.bannedIds.size > 0 ? { bannedIds: [...this.bannedIds] } : {}), nextId, result, printed, fun, ...(this.came ? { came: this.came } : {}), crew: this.crew, lift: this.dialled, doors: this.doors, ...(this.pulled ? { pulled: this.pulled } : {}), ...(this.pasts.size > 0 ? { pasts: [...this.pasts].map(([who, { past, round }]) => [who, past, round] as const) } : {}), ...(this.lift === STILL ? {} : { liftClock: { ...this.lift, by: this.starter } }), ...(this.studio.n > 0 ? { studio: this.studio } : {}), ...(this._caller === null ? {} : { caller: this._caller }), ...(this.eveningSecret === null ? {} : { secret: this.eveningSecret }), ...(this.alone > 0 ? { alone: Math.round(this.alone) } : {}),
+        seed, round, phase, sitting, heardAt: Math.floor(this.heardAt / 60_000) * 60_000, evening, cats, loot: this.loot, owner, banned: [...this.banned], ...(this.bannedIds.size > 0 ? { bannedIds: [...this.bannedIds] } : {}), nextId, result, printed,
+        // Where the vacuum cleaner is under its rider is known from them: not every step of theirs is a new room
+        fun: { ...fun, under: fun.robot?.from ?? NEW_FUN.under }, ...(this.came ? { came: this.came } : {}), crew: this.crew, lift: this.dialled, doors: this.doors, ...(this.pulled ? { pulled: this.pulled } : {}), ...(this.pasts.size > 0 ? { pasts: [...this.pasts].map(([who, { past, round }]) => [who, past, round] as const) } : {}), ...(this.lift === STILL ? {} : { liftClock: { ...this.lift, by: this.starter } }), ...(this.studio.n > 0 ? { studio: this.studio } : {}), ...(this._caller === null ? {} : { caller: this._caller }), ...(this.eveningSecret === null ? {} : { secret: this.eveningSecret }), ...(this.alone > 0 ? { alone: Math.round(this.alone) } : {}),
         // Whoever was on the way out has left by the time anybody wakes up
         bots: this.everybody().flatMap((p) => (p.bot === null || this.isLeaving(p) ? [] : [{ id: p.id, n: p.bot, x: tenth(p.x), y: tenth(p.y), ...(p.seat === null ? {} : { seat: p.seat }), ...(p.title ? { title: p.title } : {}) }])),
       },
@@ -2574,7 +2594,7 @@ export class Room {
     room.nextId = saved.nextId;
     room.result = saved.result;
     room.printed = saved.printed ?? [];
-    room.fun = saved.fun ?? NEW_FUN;
+    room.fun = { ...NEW_FUN, ...saved.fun };
     room.came = saved.came ?? null;
     room.sitting = saved.sitting ?? room.sitting;
     room.heardAt = saved.heardAt ?? now;
@@ -2587,6 +2607,8 @@ export class Room {
     for (const p of people) {
       room.people.set(p.id, somebody({ who: null, wear: undefined, card: undefined, shy: false, fresh: false, ...p }, now));
     }
+    const rider = room.people.get(room.fun.robot?.by ?? -1);
+    if (rider) room.fun = { ...room.fun, under: { x: rider.x, y: rider.y } };
     room.crew = saved.crew ?? 0;
     room.dialled = saved.lift ?? room.dialled;
     room.doors = saved.doors ?? 1;
