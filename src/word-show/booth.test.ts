@@ -380,3 +380,77 @@ describe('the bell under a hand that stays', () => {
     expect(mostAimed(one.seat.client)).toEqual([mine]);
   });
 });
+
+describe('the only guesser', () => {
+  function duo() {
+    const r = room(2);
+    const [teller, one] = r.seats as [Seat, Seat];
+    for (const s of [teller, one]) r.say(s, { t: 'seat', to: 'blue' });
+    r.say(teller, { t: 'mic', team: 'blue' });
+    r.say(teller, { t: 'start' });
+    const s = screen(r, one);
+    s.run(5);
+    r.wait(5000);
+    r.say(teller, { t: 'clue', word: 'KIŞ', number: 2 });
+    s.run(3);
+    const key = teller.client.view!.cards;
+    const of = (owner: string): number[] => key.flatMap((o, i) => (o === owner ? [i] : []));
+    const at = (i: number) => { const { x, y } = s.stage.spot(i); return { x, y: y + 30 }; };
+    const click = (where: { x: number; y: number }, button = 0): void => { s.desk.move(where); s.desk.down(where, button); s.desk.up(where); };
+    return { ...s, of, at, click, view: () => one.client.view! };
+  }
+  it('guesses by pressing: the dart and the opening in one, no walk, and the next word at once after it has turned', () => {
+    const d = duo();
+    const [a, b] = d.of('blue') as [number, number];
+    d.click(d.at(a));
+    expect(d.sent).toEqual([{ t: 'dart', on: a }, { t: 'open', card: a }]);
+    expect(d.view().opens.map((o) => [o.card, o.alone])).toEqual([[a, false]]);
+    // A press while the answer is on its way, or while the card turns, is none
+    d.click(d.at(a));
+    expect(d.sent).toHaveLength(2);
+    d.run(0.1);
+    d.click(d.at(b));
+    expect(d.view().opens).toHaveLength(1);
+    d.run(3);
+    d.click(d.at(b));
+    expect(d.view().opens.map((o) => o.card)).toEqual([a, b]);
+  });
+  it('takes it back by letting go elsewhere, and a hand that stays does it as well', () => {
+    const d = duo();
+    const [a] = d.of('blue') as [number];
+    d.desk.move(d.at(a));
+    d.desk.down(d.at(a), 0);
+    d.desk.move({ x: 586, y: 690 });
+    d.desk.up({ x: 586, y: 690 });
+    expect(d.sent).toEqual([]);
+    d.desk.tick(0.05);
+    d.desk.move(d.at(a));
+    d.desk.down(d.at(a), 0);
+    for (let t = 0; t < SHOW.hold + 0.1; t += 0.05) d.desk.tick(0.05);
+    d.desk.up(d.at(a));
+    expect(d.view().opens.map((o) => o.card)).toEqual([a]);
+  });
+  it('marks with the other button, and a guess elsewhere takes one of the marks when no dart is left', () => {
+    const d = duo();
+    const words = d.of('none');
+    for (const i of words.slice(0, 3)) d.click(d.at(i), 2);
+    expect(d.view().darts.map((x) => x.on)).toEqual(words.slice(0, 3));
+    expect(d.view().opens).toEqual([]);
+    d.click(d.at(words[0]!), 2);
+    expect(d.view().darts).toHaveLength(2);
+    d.click(d.at(words[0]!), 2);
+    const [a] = d.of('blue') as [number];
+    d.click(d.at(a));
+    expect(d.view().opens.map((o) => o.card)).toEqual([a]);
+  });
+  it('passes with one press on the bell, not before the first word', () => {
+    const d = duo();
+    d.run(2);
+    d.click(BELL);
+    expect(d.sent).toEqual([]);
+    d.click(d.at(d.of('blue')[0]!));
+    d.run(5);
+    d.click(BELL);
+    expect(d.view().phase).toBe('rival');
+  });
+});

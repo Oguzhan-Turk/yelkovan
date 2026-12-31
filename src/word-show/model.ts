@@ -223,6 +223,22 @@ export function hold(c: Client, on: Target): Deed {
   if (opened(v!, on)) return null;
   return { send: enough(c, on) ? { t: 'open', card: on } : { t: 'walk', card: on } };
 }
+/** Nobody to agree with: the only guesser of the team whose turn it is. */
+export const lone = (c: Client): boolean => c.view?.need === 1;
+/**
+ * A press of the only guesser is the guess: their dart flies there and opens it, or rings the bell. In the room it is what a team
+ * does, a dart and then the hand; whoever has used up their darts on marks takes one of those.
+ */
+export function guess(c: Client, on: Target): { readonly send: readonly ClientMessage[] } | { readonly why: Why } | null {
+  const v = c.view;
+  const why = atTheDesk(c);
+  if (why) return { why };
+  if (v!.walk || (typeof on === 'number' && opened(v!, on))) return null;
+  if (on === 'bell' && v!.used === 0) return { why: 'bell' };
+  const spare = v!.darts.find((d) => d.by === c.me && d.on !== on);
+  const dart: readonly ClientMessage[] = dartsOn(c, on).includes(c.me) ? [] : [...(quiver(c) <= 0 && spare ? [{ t: 'undart', on: spare.on } as const] : []), { t: 'dart', on }];
+  return { send: [...dart, on === 'bell' ? { t: 'pass' } : { t: 'open', card: on }] };
+}
 /** The other button: up from the desk at once, and once more to think better of it. */
 export function alone(c: Client, on: Target | null): Deed {
   if (walking(c)) return { send: { t: 'recall' } };

@@ -60,7 +60,7 @@ export const HELP_ITEMS: readonly { readonly line: string; readonly paint: (ctx:
     },
   },
   {
-    line: 'Kelimeyi basılı tut: yeterince ok varsa açılır, yoksa oraya yürürsün.',
+    line: 'Kelimeyi basılı tut: yeterince ok varsa açılır, yoksa oraya yürürsün. Tahmin eden tek kişiyse basması yeter.',
     paint: (ctx) => at(ctx, 66, 22, 0.72, () => holdingHint(ctx, 'MARTI', { x: 0, y: 0 }, 0.6, [{ who: 'Ada', own: true }, { who: 'Bora', own: false }])),
   },
   {

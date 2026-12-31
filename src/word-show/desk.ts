@@ -10,13 +10,18 @@ import { clicking, glove, holdingBell, holdingHint, lesson } from '../yarisma/pi
 import { STAGE } from '../yarisma/seats';
 import { figure } from './cast';
 import { onAgain, poke, pokeAt, type Hands, type Studio } from './hands';
-import { alone, atDesk, click, dartsOn, duck, enough, fallsBack, hold, jab, mayTake, mostAimed, person, quiver, walking, wishOn, type Deed, type Why } from './model';
+import { alone, atDesk, click, dartsOn, duck, enough, fallsBack, guess, hold, jab, lone, mayTake, mostAimed, person, quiver, walking, wishOn, type Deed, type Why } from './model';
 import { BELL, LANE, cardOf, type Marks } from './stage';
+
+/** Seconds a room has to answer a guess before the next press counts as a new one. */
+const ANSWERS = 2;
 
 /**
  * The hands of a guesser: a click is a dart or takes it back, holding opens what enough of the team point at and
  * otherwise walks up to it, the other button walks at once, a click on whoever walks throws at them, and our own
  * click while we walk is a duck. Whatever cannot be done answers with the picture of why, never with words.
+ * The only guesser of a team has nobody to agree with: their press is the guess, when it is let go where it began, and the
+ * other button marks a word.
  */
 export function createDesk(studio: Studio): Hands {
   let pointer: Point | null = null;
@@ -29,6 +34,8 @@ export function createDesk(studio: Studio): Hands {
   let asked: number | null = null;
   /** A ready card or bell that was clicked or sent for: the glove shows what it wants instead. */
   let showing: { on: Target; at: number } | null = null;
+  /** The guess of the only guesser is on its way to the room: until it answers there is no other. */
+  let thrown: { opens: number; at: number } | null = null;
   /** What this player has found out by themselves: it is not shown again. */
   const knows = { click: false, hold: false, bell: false, walk: false, ducked: false, jab: false };
   let idle = 0;
@@ -77,7 +84,7 @@ export function createDesk(studio: Studio): Hands {
   /** In a timed game a hand that would open the card or pass when the ring is full is worth as much as the doing. */
   function wouldDo(on: Target): boolean {
     const c = client();
-    if (!atDesk(c) || !enough(c, on)) return false;
+    if (!atDesk(c) || !(enough(c, on) || lone(c))) return false;
     return on === 'bell' ? c.view!.used > 0 : open(on);
   }
   function doIt(deed: Deed, on: Target): void {
@@ -89,6 +96,16 @@ export function createDesk(studio: Studio): Hands {
     if (m.t === 'pass') knows.bell = true;
     if (m.t === 'walk') knows.walk = true;
     studio.send(m);
+  }
+  /** The press of the only guesser. */
+  function decide(on: Target): void {
+    const opens = studio.client().view!.opens.length;
+    if (thrown?.opens === opens && stage.real - thrown.at < ANSWERS) return;
+    const deed = guess(client(), on);
+    if (!deed) return;
+    if ('why' in deed) { show(deed.why, on); return; }
+    thrown = { opens, at: stage.real };
+    for (const m of deed.send) doIt({ send: m }, on);
   }
   const onPin = (on: Target): boolean => {
     if (!pointer || !dartsOn(client(), on).includes(client().me)) return false;
@@ -112,7 +129,8 @@ export function createDesk(studio: Studio): Hands {
       if (stage.unsaid && over !== null && /^(jar|mic|sit|card):|^(bell|walker)$/.test(over)) return;
       if (button === 2) {
         const on = targetOf(over);
-        const deed = alone(client(), on);
+        const deed = lone(client()) && !walking(client()) ? (on !== null && on !== 'bell' ? click(client(), on) : null) : alone(client(), on);
+        if (lone(client()) && deed && !walking(client())) { doIt(deed, on!); letGo(); return; }
         if (!deed && typeof on === 'number' && atDesk(client()) && !v.walk && open(on) && enough(client(), on)) showing = { on, at: stage.real };
         else if (deed) doIt(deed, on ?? 'bell');
         letGo();
@@ -162,7 +180,9 @@ export function createDesk(studio: Studio): Hands {
       if (!held) return;
       const { on, t, onPin: pin } = held;
       letGo();
-      if (t > SHOW.click || stage.unsaid) return;
+      if (stage.unsaid) return;
+      if (lone(client())) { decide(on); return; }
+      if (t > SHOW.click) return;
       // A click on a ready card or bell empties nothing: it wants a hand that stays. The dart itself can still be taken
       if (!pin && dartsOn(client(), on).includes(client().me) && enough(client(), on)) { showing = { on, at: stage.real }; return; }
       doIt(click(client(), on), on);
@@ -181,7 +201,7 @@ export function createDesk(studio: Studio): Hands {
       held.t += dt;
       if (v.pace && !held.told && wouldDo(held.on)) { held.told = true; studio.send({ t: 'hold', on: held.on }); }
       // A hand that stays on the bell throws our dart there too, as soon as it is more than a click
-      if (held.on === 'bell' && held.t > SHOW.click && !held.threw) {
+      if (held.on === 'bell' && held.t > SHOW.click && !held.threw && !lone(client())) {
         held.threw = true;
         if (!dartsOn(client(), 'bell').includes(client().me)) {
           if (quiver(client()) > 0) doIt(click(client(), 'bell'), 'bell');
@@ -191,10 +211,11 @@ export function createDesk(studio: Studio): Hands {
       // While somebody is on the stage the desk waits for them, and the hand that holds with it
       if (held.t < SHOW.hold || (v.walk && enough(client(), held.on))) return;
       // Too few darts at the bell: the ring stays to fall back
-      if (held.on === 'bell' && !enough(client(), 'bell')) return;
+      if (held.on === 'bell' && !enough(client(), 'bell') && !lone(client())) return;
       const { on } = held;
       held = null;
-      doIt(hold(client(), on), on);
+      if (lone(client())) decide(on);
+      else doIt(hold(client(), on), on);
     },
     marks(): Marks {
       return {
@@ -215,6 +236,7 @@ export function createDesk(studio: Studio): Hands {
       return on !== null && atDesk(c) && !!c.view && open(on) && !(on === 'bell' && c.view.used === 0);
     },
     refused(message: ClientMessage) {
+      if (message.t === 'open' || message.t === 'pass') thrown = null;
       if (message.t === 'dart' || message.t === 'undart') { stage.shake(message.on); studio.play('bump', 'colour'); }
       else if (message.t === 'open' || message.t === 'walk') stage.shake(message.card);
       else if (message.t === 'pass') stage.shake('bell');
@@ -231,7 +253,7 @@ export function createDesk(studio: Studio): Hands {
   function ringOf({ on, t }: { on: Target; t: number }): { fill: number; ready: boolean } {
     const c = client();
     const f = Math.max(0, (t - SHOW.ring) / (SHOW.hold - SHOW.ring));
-    if (on !== 'bell') return { fill: Math.min(1, f), ready: enough(c, on) };
+    if (on !== 'bell') return { fill: Math.min(1, f), ready: enough(c, on) || lone(c) };
     // With our own dart, which is on its way if it is not there yet
     const there = dartsOn(c, 'bell').length + (dartsOn(c, 'bell').includes(c.me) || quiver(c) <= 0 ? 0 : 1);
     const need = c.view?.need ?? 1;

@@ -50,15 +50,12 @@ export interface FlatActions extends StartActions {
 /** The game on the screen, for a page that is drawn again meanwhile. */
 let picked: GameId | null = null;
 
-/** The big screen: off when somebody comes in from the town, on when they come back from a game. */
+/** The big screen: off for whoever comes in, played before or not; on when they come back from a game. */
 let isOn = false;
 
 /** When somebody came in; the room is often drawn again before it has come up. */
 let arrivedAt = -Infinity;
 const COME_MS = 380;
-
-/** Somebody new has pressed a model to look around; holds for as long as the page is open. */
-let lookingAround = false;
 
 /** The lamp on the desk stays as it was left while the page is open; so does what the duck said last. */
 let isLampOff = false;
@@ -116,9 +113,11 @@ export const isAnythingWaiting = (profile: Profile): boolean => waitsIn(profile,
 
 /**
  * What the screen shows first: what was played last. Unless something waits in another game and
- * nothing in that one: then the light on the set has blinked for the other.
+ * nothing in that one: then the light on the set has blinked for the other. Somebody who has never
+ * played finds the office, and in it their first night (games.ts).
  */
 function firstShown({ profile, played, lastPlace }: StartInfo): GameId {
+  if (isNewcomer(profile)) return 'office';
   // A note from another keeper is not left lying behind another game
   if (isNoteWaiting(profile)) return 'lighthouse';
   const last = played ?? lastPlace;
@@ -143,10 +142,7 @@ export function showFlat(root: HTMLElement, info: StartInfo, actions: FlatAction
   const games = gamesOf(actions.trial);
   let [glance, flag] = [info.glance ?? null, info.flag ?? null];
   const found = (id: string): Game => games.find((g) => g.id === id) ?? games[0]!;
-  const isNew = (): boolean => isNewcomer(profile) && !lookingAround;
-  // Somebody who has never played finds the office on the screen, whatever else they pressed
-  let current = found(isNew() ? 'office' : (picked ?? firstShown(info)));
-  const shines = (): boolean => isOn || isNew();
+  let current = found(picked ?? firstShown(info));
   const badges = badgesOnShow(profile.badges, actions.onTeam !== null);
   here = { outfit: { look: profile.look, wear: profile.wear }, sound: profile.sound.home, redraw: () => paint(), showGlance: (now, flies) => {
     [glance, flag] = [now, flies];
@@ -317,15 +313,16 @@ export function showFlat(root: HTMLElement, info: StartInfo, actions: FlatAction
   const page = h('main', { class: 'flat', tabindex: '-1' }, room, lamp, live, glow, tv, door, power, screen, ...models, pegs, rack, duckButton, bubble, catButton, lampButton, robotButton, playerButton, dock,
     // Why somebody who followed a link has landed here
     ...(info.notice ? [h('p', { class: 'home__notice', role: 'status' }, info.notice)] : []));
-  /** The first night, for somebody who has never played. A press on the picture only points at the button: nobody starts a night by looking. */
-  const begin = leaving(() => actions.onNewSeries('office'));
+  /** The first night is on the screen, for somebody who has never played: one button, and nothing to read before it. */
+  const isFirstNight = (): boolean => isNewcomer(profile) && current.id === 'office';
   const nudge = (el: HTMLElement): void => {
     el.classList.remove('is-wanted');
     void el.offsetWidth;
     el.classList.add('is-wanted');
   };
+  // A press on the picture only points at the button: nobody starts a night by looking
   screen.addEventListener('click', (e) => {
-    if (isNew() && !(e.target as Element | null)?.closest('button')) nudge(menu);
+    if (isFirstNight() && !(e.target as Element | null)?.closest('button')) nudge(menu);
   });
 
   const buttonOf = ({ label, note = '', isMain, act, href }: Choice): HTMLElement => {
@@ -335,15 +332,12 @@ export function showFlat(root: HTMLElement, info: StartInfo, actions: FlatAction
   };
 
   function renderScreen(): void {
-    const { first } = HOME_SIGNS;
-    const { status, choices } = isNew()
-      ? { status: '', choices: [{ label: first.start, note: first.note, isMain: true, act: begin }] }
-      : current.shown({ info, actions, leaving });
-    screen.hidden = !shines();
-    power.hidden = shines();
+    const { status, choices } = current.shown({ info, actions, leaving });
+    screen.hidden = !isOn;
+    power.hidden = isOn;
     power.classList.toggle('is-waiting', isAnythingWaiting(profile));
     setText(name, current.name);
-    rules.hidden = isNew() || !current.rules;
+    rules.hidden = isFirstNight() || !current.rules;
     rules.title = WHERE.rules.replace('{ad}', current.name);
     setText(rulesOf, rules.title);
     setText(line, status);
@@ -357,12 +351,12 @@ export function showFlat(root: HTMLElement, info: StartInfo, actions: FlatAction
     });
     menu.replaceChildren(...buttons);
     screen.setAttribute('data-game', current.id);
-    models.forEach((button, i) => button.setAttribute('aria-pressed', String(shines() && games[i] === current)));
+    models.forEach((button, i) => button.setAttribute('aria-pressed', String(isOn && games[i] === current)));
   }
 
   /** The screen comes on, with whatever is on it; or goes over to another game. */
   function turnOn(): void {
-    const wasOn = shines();
+    const wasOn = isOn;
     isOn = true;
     renderScreen();
     paint();
@@ -374,8 +368,6 @@ export function showFlat(root: HTMLElement, info: StartInfo, actions: FlatAction
 
   function pick(id: GameId): void {
     picked = id;
-    // Trying a model is looking around: the light comes up
-    lookingAround = true;
     current = found(id);
     turnOn();
   }
@@ -451,7 +443,7 @@ export function showFlat(root: HTMLElement, info: StartInfo, actions: FlatAction
     // Not the window: a phone says it is wider for as long as anything has stuck out of it, as the town does on the way in
     const [w, high] = [page.clientWidth || window.innerWidth || PAGE.w, page.clientHeight || window.innerHeight || PAGE.h];
     const layout: Layout = layoutOf(w, high, games.length);
-    page.setAttribute('class', `flat flat--${layout.kind}${isNew() ? ' is-newcomer' : ''}${isLampOff ? ' is-lamp-off' : ''}`);
+    page.setAttribute('class', `flat flat--${layout.kind}${isLampOff ? ' is-lamp-off' : ''}`);
     place(door, layout.door);
     place(screen, layout.screen);
     place(power, layout.screen);
@@ -495,13 +487,13 @@ export function showFlat(root: HTMLElement, info: StartInfo, actions: FlatAction
     const tvCtx = sized(tv, layout.screen.w, layout.screen.h);
     // Without something to draw on, as in a test, there are only the buttons
     if (!roomCtx || !lampCtx || !liveCtx || !tvCtx) return;
-    const shown: Shown = { layout, games, picked: shines() ? current : null, facts: facts(), moon: homeLife().moon, plaza: actions.onTeam ? (profile.buildings.at(-1)?.name ?? HOME_SIGNS.names.team) : null, glance: actions.onTeam ? glance : null, flag: actions.onTeam ? flag : null };
+    const shown: Shown = { layout, games, picked: isOn ? current : null, facts: facts(), moon: homeLife().moon, plaza: actions.onTeam ? (profile.buildings.at(-1)?.name ?? HOME_SIGNS.names.team) : null, glance: actions.onTeam ? glance : null, flag: actions.onTeam ? flag : null };
     paintRoom(roomCtx, shown);
     paintLamp(lampCtx, shown);
     drawn = shown;
     drawLive(performance.now());
     drawGlow();
-    if (!shines()) paintGlass(tvCtx, layout.screen.w, layout.screen.h);
+    if (!isOn) paintGlass(tvCtx, layout.screen.w, layout.screen.h);
     else if (current.picture) paintCover(tvCtx, current.picture(today), shown.facts.dress, layout.screen.w, layout.screen.h, d);
   }
 

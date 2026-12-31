@@ -7,6 +7,7 @@ import type { ConditionKind } from '../../engine';
 import type { Cover } from './frame';
 import { HOME_SIGNS } from '../../content/home-signs';
 import { dailyStatus, dailySurprise } from '../../meta/daily';
+import { isNewcomer } from '../../meta/profile';
 import type { SettingId } from '../../settings';
 import { OFFICE } from '../../settings/office';
 import { dailyLine, offerOf, type Offer, type StartActions, type StartInfo } from '../start';
@@ -76,7 +77,12 @@ const OFFICE_GAME: Game = {
   model: officeModel,
   // By the window on the far side, the racks humming along
   picture: () => ({ place: 'office', conditions: [], hero: { x: 80, y: 24 }, at: { x: 0.74, y: 0.5 }, span: 84 }),
-  shown: (deps) => choicesOf(offerOf('office', deps.info, deps.actions), deps),
+  shown: (deps) => {
+    // The first night of somebody who has never played: no record to speak of, and nothing else to choose
+    const { first } = HOME_SIGNS;
+    if (isNewcomer(deps.info.profile)) return { status: '', choices: [{ label: first.start, note: first.note, isMain: true, act: deps.leaving(() => deps.actions.onNewSeries('office')) }] };
+    return choicesOf(offerOf('office', deps.info, deps.actions), deps);
+  },
 };
 
 type Spot = Pick<Cover, 'hero' | 'at' | 'span' | 'cat'>;

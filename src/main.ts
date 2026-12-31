@@ -150,7 +150,7 @@ function route(opening = false): void {
   }
   else if (decoded.status === 'version') town('Bu meydan okuma linki oyunun başka bir sürümünden. Yenisini iste.');
   else if (decoded.status === 'broken') town('Meydan okuma linki yolda zarar görmüş. Tekrar göndermesini iste.');
-  else if (!opening) home();
+  else if (!opening) home('', false);
   else if (isDarkFor(store.load())) lightUp();
   else town();
 }
@@ -324,7 +324,7 @@ const records: FlatActions['records'] = {
 
 /**
  * Home: the player's own flat, with the games of one. Whoever comes back from a game finds it on
- * the screen, as they left it; whoever comes in from the town finds the screen off.
+ * the screen, as they left it; whoever comes in otherwise finds the screen off, also the very first time.
  */
 function home(notice = '', isScreenOn = true): void {
   if (!isRecordFound) sound.setRecord(store.load().record, 'leftOn');

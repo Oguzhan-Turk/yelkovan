@@ -95,6 +95,7 @@
 }
 
 .flat__screen[hidden],
+.flat__rules[hidden],
 .flat__power[hidden] {
   display: none;
 }
@@ -242,11 +243,6 @@
   grid-auto-rows: 41.3%;
   place-content: center;
   place-items: center;
-}
-
-/* Nobody has played yet: the room waits in the dark, and the screen does not */
-.flat.is-newcomer :is(.flat__room, .flat__lamp, .flat__live) {
-  filter: brightness(0.42) saturate(0.7);
 }
 
 /* The switch fades the warm light, not the room */

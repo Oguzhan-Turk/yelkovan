@@ -170,11 +170,24 @@ describe('what was done on the signs of the town is done in the flat', () => {
 });
 
 describe('somebody who has never played', () => {
-  it('sees the dark room, the office on the screen and one button', () => {
-    const log = show(STATES.yeni!, { lastPlace: 'lighthouse' });
-    expect(one('flat').classes).toContain('is-newcomer');
+  const comeIn = (): string[] => show(STATES.yeni!, { lastPlace: 'lighthouse', isScreenOn: false });
+
+  it('finds the room that everybody finds: the screen off, and nothing that calls', () => {
+    comeIn();
+    expect([one('flat__screen').hidden, one('flat__power').hidden]).toEqual([true, false]);
+    expect(one('flat__power').classes).not.toContain('is-waiting');
+    const room = one('flat').getAttribute('class');
+    page.root.replaceChildren();
+    show(STATES.bos!, { isScreenOn: false });
+    expect(one('flat').getAttribute('class')).toBe(room);
+  });
+
+  it('switches the screen on, and finds the first night with nothing to choose before it', () => {
+    const log = comeIn();
+    one('flat__power').click();
     expect(one('flat__name').textContent).toBe('Uzun Nöbet');
     expect(offered()).toEqual(['İlk gecene başla2 dakika']);
+    expect(one('flat__rules').hidden).toBe(true);
     press('İlk gecene');
     expect(log).toEqual(['new office']);
     // A press on the picture begins nothing: it shows the button
@@ -183,13 +196,15 @@ describe('somebody who has never played', () => {
     expect(one('flat__menu').classes).toContain('is-wanted');
   });
 
-  it('looks around by pressing a model, and the light comes up', () => {
-    const log = show(STATES.yeni!);
+  it('looks around by pressing a model, and comes back to the first night by the model of the office', () => {
+    const log = comeIn();
     model('lighthouse').click();
-    expect(one('flat').classes).not.toContain('is-newcomer');
     expect(offered()).toEqual(['Başla']);
+    expect(one('flat__rules').hidden).toBe(false);
     one('flat__screen').click();
     expect(calls(log)).toEqual([]);
+    model('office').click();
+    expect(offered()).toEqual(['İlk gecene başla2 dakika']);
   });
 });
 
@@ -319,11 +334,11 @@ describe('the big screen', () => {
     expect(shown()).toBe('Uzun Nöbet');
   });
 
-  it('is on for somebody who has never played: they are two presses from their first night', () => {
-    const log = comeIn(STATES.yeni!);
-    expect(shown()).toBe('Uzun Nöbet');
-    press('İlk');
-    expect(log).toEqual(['new office']);
+  it('is off for everybody who comes in, whoever they are', () => {
+    for (const state of Object.values(STATES)) {
+      comeIn(state);
+      expect(shown()).toBeNull();
+    }
   });
 });
 
