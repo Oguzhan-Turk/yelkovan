@@ -1,0 +1,322 @@
+/* Breaks and quitting (docs/game-design-faz-7.md §2). */
+
+.hud__pause + .mute {
+  /* Two full fingers side by side, whatever the gap of the row is. */
+  margin-left: -5px;
+  /* The padding of the last one may lie over the edge of the page. */
+  margin-right: -8px;
+}
+
+/* Where there is room for them they are proper buttons. */
+@media (min-width: 860px) and (min-height: 560px), (min-width: 700px) and (min-height: 501px) and (orientation: portrait) {
+  .hud .mute {
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    border: 2px solid #3d4c69;
+    border-radius: 12px;
+    background: var(--panel-raised);
+    box-shadow: 0 3px 0 var(--edge);
+    color: var(--text);
+  }
+  .hud .mute:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--edge);
+  }
+  .hud .mute .icon {
+    width: 24px;
+    height: 24px;
+    stroke-width: 2.4;
+  }
+  @media (hover: hover) {
+    .hud .mute:hover {
+      background: #263350;
+    }
+  }
+}
+
+/* The smallest phones on their side: with a long score there is no room left for the number of the night. */
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  .hud:has(.hud__pause) .hud__night {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* The print dialog shows a picture of the page for as long as it is open. Hidden, not taken away: the room keeps its size. */
+@media print {
+  .play,
+  .play *,
+  .quit {
+    visibility: hidden !important;
+  }
+}
+
+/* Under the cover nothing can be seen, selected or found, whatever the parts say for themselves. */
+.is-away,
+.is-away * {
+  visibility: hidden !important;
+}
+
+.break {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  overflow: auto;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: radial-gradient(120% 80% at 50% 0%, #17213a 0%, #0e1524 45%, var(--bg) 100%) var(--bg);
+}
+
+.break__body {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  margin: auto;
+  text-align: center;
+}
+
+/* Somebody who sits, just above the word for it */
+.break__scene {
+  width: clamp(190px, 34vmin, 290px);
+  height: auto;
+  margin-block: -20px -4px;
+}
+
+.break__title {
+  font: 800 clamp(3.5rem, 12vmin, 6rem) / 1 var(--display);
+  color: var(--amber);
+}
+
+.break__line {
+  font: 700 1.15rem/1.35 var(--display);
+}
+
+.break__left {
+  margin-top: -8px;
+  color: var(--muted);
+}
+
+.break__body > .gbtn--big {
+  min-width: 220px;
+  margin-top: 8px;
+}
+
+.break__sound {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font: 700 0.95rem/1 var(--display);
+}
+
+.break:focus,
+.play:focus {
+  /* They hold the focus so that no button does; there is nothing to press on them. */
+  outline: none;
+}
+
+.break__count {
+  margin: auto;
+  font: 800 clamp(7rem, 34vmin, 14rem) / 1 var(--display);
+  color: var(--amber);
+}
+
+.break__count span {
+  display: block;
+  animation: break-count 1s ease-out;
+}
+
+@keyframes break-count {
+  from {
+    transform: scale(1.35);
+  }
+  35% {
+    transform: none;
+  }
+}
+
+/* Phones on their side: two columns instead of a scrollbar. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .break__body {
+    grid-template-columns: auto auto;
+    gap: 8px 32px;
+    align-items: center;
+  }
+  .break__scene {
+    grid-column: 1;
+    width: 146px;
+    margin: -12px 0 0;
+  }
+  .break__title {
+    grid-column: 1;
+    font-size: 2.6rem;
+  }
+  .break__line {
+    grid-column: 1;
+    max-width: 230px;
+    font-size: 1rem;
+  }
+  .break__left {
+    grid-column: 1;
+    align-self: start;
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .break__body > :is(.gbtn, .break__sound) {
+    grid-column: 2;
+    margin: 0 0 6px;
+  }
+  .break__body > .gbtn--big {
+    grid-row: 1 / span 2;
+  }
+}
+
+/*
+ * No breaks left: a small menu over the middle of the floor. The night goes on under it, so it
+ * stays off the stations and their countdowns, which stand along the walls; clear of the lamps
+ * and the keys as well.
+ */
+
+.has-night-menu {
+  position: relative;
+}
+
+.night-menu {
+  position: absolute;
+  /* Between the side stations, below the two at the top */
+  top: 38%;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 4;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  max-width: 64%;
+  max-height: 62%;
+  overflow: auto;
+  padding: 10px 10px 14px;
+  border: 2px solid var(--edge);
+  border-radius: 16px;
+  background: linear-gradient(#1c2639, #131a27);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  text-align: center;
+}
+
+.night-menu p {
+  font: 700 0.95rem/1.25 var(--display);
+  text-wrap: balance;
+}
+
+.night-menu .break__sound {
+  margin: 0;
+}
+
+/* The switch says what it is, and has to fit between the side stations of a phone */
+.night-menu .break__sound > span {
+  display: none;
+}
+
+.night-menu .seg__opt {
+  min-width: 0;
+  padding-inline: 0.7em;
+}
+
+.night-menu__row,
+.quit__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.night-menu .gbtn {
+  --depth: 4px;
+  min-height: 44px;
+  padding-inline: 0.8em;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+/* A phone: the names beside it have to stay readable */
+@media (max-width: 699px) {
+  .night-menu {
+    max-width: 60%;
+    padding-inline: 8px;
+  }
+  .night-menu p {
+    font-size: 0.85rem;
+  }
+  .night-menu .seg__opt {
+    padding-inline: 0.55em;
+    font-size: 0.85rem;
+  }
+  .night-menu .gbtn {
+    padding-inline: 0.4em;
+    font-size: 0.85rem;
+  }
+}
+
+/* The narrowest floors: everything a size down, and the long name of a button on two lines */
+@media (max-width: 359px) {
+  .night-menu {
+    top: 36%;
+    gap: 6px;
+    max-width: 66%;
+    max-height: 64%;
+    padding: 6px 6px 10px;
+  }
+  .night-menu p {
+    font-size: 0.78rem;
+  }
+  .night-menu .seg__opt {
+    padding-inline: 0.4em;
+    font-size: 0.8rem;
+  }
+  .night-menu__row {
+    gap: 6px;
+  }
+  .night-menu .gbtn {
+    padding-inline: 0.2em;
+    font-size: 0.8rem;
+    line-height: 1.05;
+    white-space: normal;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .night-menu {
+    gap: 6px;
+    padding: 8px 8px 12px;
+  }
+  .night-menu p {
+    font-size: 0.85rem;
+  }
+}
+
+/* --- The question ------------------------------------------------------------ */
+
+.quit .sheet__body {
+  gap: 14px;
+  padding: 0;
+}
+
+.quit .sheet__body p {
+  font-size: 1rem;
+}
+
+.quit__row {
+  margin: 4px 0 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .break__count span {
+    animation: none;
+  }
+}

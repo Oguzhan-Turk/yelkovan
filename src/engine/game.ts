@@ -1,55 +1,51 @@
-import { CONFIG, type GameConfig, type HourConfig } from './config';
-import type { Station } from './office';
-import { createScript, type NightScript, type ScriptEntry } from './script';
-import {
-  ACTIONS,
-  TEAMS,
-  type Action,
-  type GameEvent,
-  type Incident,
-  type Outcome,
-  type Result,
-  type Status,
-  type Team,
-} from './types';
+import type { NightConfig, NightPlan } from './night';
+import type { NightScript } from './script';
+import type { Action, Alarm, GameEvent, Incident, Outcome, Result, ScriptedCall, Status } from './types';
 
 /** Anything closer than this counts as "now"; absorbs float error from summing frames. */
 const EPSILON = 1e-9;
 
 /**
- * The rules of one shift: incidents, budget, score. Pure and deterministic: the only
- * inputs are the seed, the time passed to `tick` and the calls to `act`. Whether the
+ * The rules of one night: incidents, meter, score. Pure and deterministic: the only
+ * inputs are the plan, the time passed to `tick` and the calls to `act`. Whether the
  * character is close enough to act is the world's business, not this class's.
  */
 export class Game {
+  readonly config: NightConfig;
   /** The whole night, fixed before the first second. */
   readonly script: NightScript;
   private readonly open: Incident[] = [];
-  private readonly missCounts: Record<Action, number> = { restart: 0, rollback: 0, scale: 0, ignore: 0 };
-  private readonly teamMissCounts: Record<Team, number> = { backend: 0, frontend: 0, mobile: 0 };
   private readonly history: Result[] = [];
   private readonly scoreByHour: number[] = [];
+  private readonly unlockedActions: Set<Action>;
+  /** The last line of its own that each station has come up with. */
+  private readonly lastLine = new Map<string, Alarm>();
   private nextId = 1;
-  /** Index of the next regular script entry. */
+  /** Index of the next regular script entry, and of the next scripted call. */
   private cursor = 0;
-  private chain: 'ahead' | 'open' | 'solved' | 'failed' = 'ahead';
+  private callCursor = 0;
+  private chain: 'none' | 'ahead' | 'open' | 'solved' | 'failed';
   private chainLeft = 0;
+  private forgivesLeft: number;
+  private keepsLeft: number;
 
   private _status: Status = 'playing';
   private _elapsed = 0;
   private _hour = 0;
-  private _uptime: number;
+  private _meter: number;
   private _score = 0;
-  private _combo = 1;
-  private _resolved = 0;
+  private _bonus = 0;
+  private _combo: number;
 
-  constructor(
-    seed: number,
-    private readonly stations: readonly Pick<Station, 'id' | 'team'>[],
-    readonly config: GameConfig = CONFIG,
-  ) {
-    this.script = createScript(seed, stations, config);
-    this._uptime = config.uptime.start;
+  constructor(readonly plan: NightPlan) {
+    this.config = plan.config;
+    this.script = plan.script;
+    this.chain = plan.script.chain ? 'ahead' : 'none';
+    this.forgivesLeft = plan.config.forgives;
+    this.keepsLeft = plan.config.keepsCombo;
+    this.unlockedActions = new Set(plan.config.hours[0]!.unlocks);
+    this._meter = plan.startMeter;
+    this._combo = plan.config.startCombo;
   }
 
   get status(): Status {
@@ -59,10 +55,10 @@ export class Game {
   get elapsed(): number {
     return this._elapsed;
   }
-  get shiftSeconds(): number {
+  get nightSeconds(): number {
     return this.config.hours.length * this.config.secondsPerHour;
   }
-  /** Current in-game hour; stays on the last one when the shift is over. */
+  /** Current in-game hour; stays on the last one when the night is over. */
   get hour(): number {
     return this._hour;
   }
@@ -71,57 +67,46 @@ export class Game {
     return Math.floor((this._elapsed / this.config.secondsPerHour) * 60 + EPSILON);
   }
   /** Thousandths of a percent: 99184 means %99.184. */
-  get uptime(): number {
-    return this._uptime;
+  get meter(): number {
+    return this._meter;
   }
-  /** Share of the error budget left, 0..1. */
-  get budgetRatio(): number {
-    const { start, sla } = this.config.uptime;
-    return Math.max(0, (this._uptime - sla) / (start - sla));
+  /** Share of the meter left above the floor, 0..1; above full counts as full. */
+  get meterRatio(): number {
+    const { max, floor } = this.config.meter;
+    return Math.min(1, Math.max(0, (this._meter - floor) / (max - floor)));
   }
+  /** Tonight's points, the surprise bonus included. */
   get score(): number {
-    return this._score;
+    return this._score + this._bonus;
+  }
+  /** Points for making it through a surprise night; 0 until then. */
+  get bonus(): number {
+    return this._bonus;
   }
   /** Multiplier the next correct answer will get. */
   get combo(): number {
     return this._combo;
   }
-  /** Correctly handled incidents. */
-  get resolved(): number {
-    return this._resolved;
-  }
   /** Open incidents, oldest first. */
   get incidents(): readonly Incident[] {
     return this.open;
-  }
-  /** Mistakes and timeouts per category (the category is the correct action). */
-  get misses(): Readonly<Record<Action, number>> {
-    return this.missCounts;
   }
   /** Every closed incident, in order. */
   get results(): readonly Result[] {
     return this.history;
   }
-  /** Whether the chain failure was solved, lost, or never got decided. */
+  /** How the chain failure went; 'none' if there was none or it never got decided. */
   get chainOutcome(): 'solved' | 'failed' | 'none' {
     return this.chain === 'solved' || this.chain === 'failed' ? this.chain : 'none';
   }
-  /** Score at the end of each hour; hours that were not played repeat the final score. */
+  /** Points at the end of each hour, without the bonus; hours not played repeat the last value. */
   get hourlyScores(): number[] {
     return this.config.hours.map((_, hour) => this.scoreByHour[hour] ?? this._score);
   }
-  get teamMisses(): Readonly<Record<Team, number>> {
-    return this.teamMissCounts;
-  }
-  /** Category with the most misses, or null after a flawless shift. */
-  get worstCategory(): { action: Action; count: number } | null {
-    const action = mostMissed(ACTIONS, this.missCounts);
-    return action && { action, count: this.missCounts[action] };
-  }
-  /** Team with the most misses, or null after a flawless shift. */
-  get worstTeam(): { team: Team; count: number } | null {
-    const team = mostMissed(TEAMS, this.teamMissCounts);
-    return team && { team, count: this.teamMissCounts[team] };
+
+  /** Whether alarms with this answer can appear yet. */
+  isUnlocked(action: Action): boolean {
+    return this.unlockedActions.has(action);
   }
 
   /**
@@ -141,50 +126,67 @@ export class Game {
     return events;
   }
 
-  /** Applies an action to an incident. Returns no events if it is already closed. */
-  act(incidentId: number, action: Action): GameEvent[] {
-    if (this._status !== 'playing') return [];
+  /**
+   * Applies an action to an incident. Does nothing if it is already closed or the action still
+   * locked. `early`: whoever answers has not seen the fact yet, only heard the station; what is
+   * and is not seen is not this class's business. Means nothing where a station says nothing.
+   * `elsewhere`: somebody else pays for a mistake; what it would have cost is in the event.
+   */
+  act(incidentId: number, action: Action, early = false, elsewhere = false): GameEvent[] {
+    if (this._status !== 'playing' || !this.isUnlocked(action)) return [];
     const incident = this.open.find((i) => i.id === incidentId);
     if (!incident) return [];
     const events: GameEvent[] = [];
     const outcome: Outcome =
       action === incident.answer ? 'correct' : incident.answer === 'ignore' ? 'needless' : 'wrong';
-    this.resolve(incident, outcome, action, events);
+    this.resolve(incident, outcome, action, events, early, elsewhere);
     return events;
   }
 
-  private get hourConfig(): HourConfig {
-    return this.config.hours[this._hour]!;
+  /** Seconds into the night at which a station is to ring next, if it is free by then; null when it will not. */
+  nextAt(station: string): number | null {
+    for (let i = this.cursor; i < this.script.entries.length; i++) if (this.script.entries[i]!.station === station) return this.script.entries[i]!.at;
+    return null;
   }
 
-  /** The wanted station, else the team's other one, else none. */
-  private freeStation(team: Team, wanted?: string): string | null {
-    const free = this.stations.filter((s) => s.team === team && !this.open.some((i) => i.station === s.id));
-    return (free.find((s) => s.id === wanted) ?? free[0])?.id ?? null;
+  private isFree(station: string): boolean {
+    return !this.open.some((i) => i.station === station);
   }
 
   private get chainDue(): boolean {
-    return this.chain === 'ahead' && this._elapsed >= this.script.chain.at - EPSILON;
+    return this.chain === 'ahead' && this._elapsed >= this.script.chain!.at - EPSILON;
   }
 
   private get chainFits(): boolean {
-    return TEAMS.every((team) => this.freeStation(team) !== null);
+    return this.script.chain!.story.parts.every((p) => this.isFree(p.station));
+  }
+
+  private get dueCall(): ScriptedCall | null {
+    const next = this.script.calls[this.callCursor];
+    return next && this._elapsed >= next.at - EPSILON ? next.call : null;
   }
 
   private timeToNextEvent(): number {
     let next = (this._hour + 1) * this.config.secondsPerHour - this._elapsed;
     const entry = this.script.entries[this.cursor];
     if (entry) next = Math.min(next, entry.at - this._elapsed);
+    const due = this.dueCall;
+    const call = this.script.calls[this.callCursor];
+    if (due) {
+      if (this.isFree(due.station)) return 0;
+    } else if (call) {
+      next = Math.min(next, call.at - this._elapsed);
+    }
     if (this.chainDue) {
       if (this.chainFits) return 0;
     } else if (this.chain === 'ahead') {
-      next = Math.min(next, this.script.chain.at - this._elapsed);
+      next = Math.min(next, this.script.chain!.at - this._elapsed);
     }
     for (const incident of this.open) next = Math.min(next, incident.remaining);
     return Math.max(0, next);
   }
 
-  /** Applies everything that is due right now: timeouts, hour change, spawn. */
+  /** Applies everything that is due right now: timeouts, hour change, spawns. */
   private settle(events: GameEvent[]): void {
     for (const incident of this.open.filter((i) => i.remaining <= EPSILON)) {
       this.resolve(incident, 'timeout', null, events);
@@ -196,73 +198,98 @@ export class Game {
       this._elapsed = boundary;
       this.scoreByHour.push(this._score);
       if (this._hour + 1 >= this.config.hours.length) {
+        this._bonus = Math.round(this._score * this.config.score.surpriseBonus);
         this.end('won', events);
         return;
       }
       this._hour += 1;
-      events.push({ type: 'hour', hour: this._hour, unlocked: this.hourConfig.unlocks });
+      const { unlocks } = this.config.hours[this._hour]!;
+      for (const action of unlocks) this.unlockedActions.add(action);
+      events.push({ type: 'hour', hour: this._hour, unlocked: unlocks });
     }
 
-    // The chain opens as soon as every team has a free station. Until then regular
+    for (let call; (call = this.dueCall) && this.isFree(call.station); this.callCursor++) {
+      this.spawn({ ...call, speech: null }, this.config.hours[this._hour]!.incidentDuration, events, { call });
+    }
+
+    // The chain opens as soon as its three stations are free. Until then regular
     // incidents stay away, so the wait is at most one incident's lifetime.
     if (this.chainDue && this.chainFits) this.openChain(events);
 
     for (let entry; (entry = this.script.entries[this.cursor]) && entry.at <= this._elapsed + EPSILON; this.cursor++) {
-      // No free station in the team: the incident is skipped, never postponed, so a
-      // player who falls behind does not change what comes later.
-      const station = this.chainDue ? null : this.freeStation(entry.team, entry.station);
-      if (station) this.spawn(entry, station, this.hourConfig.incidentDuration, false, events);
+      // Station busy: the incident is skipped, never postponed, so a player who falls
+      // behind does not change what comes later.
+      if (this.chainDue || !this.isFree(entry.station)) continue;
+      const { station, answer, spare } = entry;
+      const { alarm, speech } = spare && this.lastLine.get(station) === entry.alarm ? spare : entry;
+      this.lastLine.set(station, alarm);
+      this.spawn({ station, answer, alarm, speech }, this.config.hours[this._hour]!.incidentDuration, events);
     }
   }
 
   private openChain(events: GameEvent[]): void {
-    const { story } = this.script.chain;
+    const { story } = this.script.chain!;
     this.chain = 'open';
     this.chainLeft = story.parts.length;
     events.push({ type: 'chain', phase: 'open', title: story.title, points: 0 });
     for (const part of story.parts) {
-      const station = this.freeStation(part.team)!;
-      this.spawn({ ...part, detail: null }, station, this.config.chain.duration, true, events);
+      this.spawn({ ...part, speech: null }, this.config.chain!.duration, events, { chain: true });
     }
   }
 
   private spawn(
-    { team, answer, alarm, detail }: Pick<ScriptEntry, 'team' | 'answer' | 'alarm' | 'detail'>,
-    station: string,
+    { station, answer, alarm, speech }: Pick<Incident, 'station' | 'answer' | 'alarm' | 'speech'>,
     duration: number,
-    chain: boolean,
     events: GameEvent[],
+    { chain = false, call = null }: { chain?: boolean; call?: ScriptedCall | null } = {},
   ): void {
     const id = this.nextId++;
-    const incident = { id, team, station, alarm, detail, answer, chain, hour: this._hour, duration, remaining: duration };
+    const incident = { id, station, alarm, speech, answer, chain, call, hour: this._hour, duration, remaining: duration };
     this.open.push(incident);
     events.push({ type: 'spawn', incident });
   }
 
-  private resolve(incident: Incident, outcome: Outcome, action: Action | null, events: GameEvent[]): void {
+  private resolve(incident: Incident, outcome: Outcome, action: Action | null, events: GameEvent[], early = false, elsewhere = false): void {
     this.open.splice(this.open.indexOf(incident), 1);
     const good = outcome === 'correct';
+    const { speech } = incident;
+    const fooled = speech !== null && speech.bluff && action === speech.sounds;
+    const blind = good && early && speech !== null;
     let points = 0;
     let cost = 0;
+    let forgiven = false;
+    let healed = 0;
     if (good) {
       const { base, maxCombo, speedBonus } = this.config.score;
       // EPSILON settles exact halves, which float noise would otherwise round either way.
       const bonus = Math.round((incident.remaining / incident.duration) * speedBonus + EPSILON);
       points = base * this._combo + bonus;
+      const extra = (speech?.bluff ? this.config.bluff.bonus : 0) + (blind ? this.config.bluff.blindBonus : 0);
+      if (extra > 0) points = Math.round(points * (1 + extra) + EPSILON);
       this._score += points;
-      this._resolved += 1;
+      // A combo of one rung is none: nothing has to be held up there, so nothing comes of it.
+      if (maxCombo > 1 && this._combo >= maxCombo) {
+        healed = Math.max(0, Math.min(this.config.meter.heal, this.plan.startMeter - this._meter));
+        this._meter += healed;
+      }
       this._combo = Math.min(maxCombo, this._combo + 1);
-    } else {
-      cost = this.config.uptime.cost[outcome];
-      this._uptime -= cost;
-      this._combo = 1;
-      this.missCounts[incident.answer] += 1;
-      this.teamMissCounts[incident.team] += 1;
+    } else if (elsewhere) {
+      cost = this.config.meter.cost[outcome];
+    } else if (!incident.call?.free) {
+      if (this.keepsLeft > 0) this.keepsLeft -= 1;
+      else this._combo = 1;
+      if (action !== null && this.forgivesLeft > 0) {
+        this.forgivesLeft -= 1;
+        forgiven = true;
+      } else {
+        cost = this.config.meter.cost[outcome];
+        this._meter -= cost;
+      }
     }
-    this.history.push({ incident, outcome, action, points, left: incident.remaining, at: this._elapsed });
-    events.push({ type: 'resolve', incident, outcome, points, cost });
+    this.history.push({ incident, outcome, action, points, fooled, blind, left: incident.remaining, at: this._elapsed });
+    events.push({ type: 'resolve', incident, outcome, points, cost, healed, forgiven, fooled, blind });
     if (incident.chain) this.updateChain(good, events);
-    if (this._uptime < this.config.uptime.sla) this.end('lost', events);
+    if (this._meter < this.config.meter.floor) this.end('lost', events);
   }
 
   private updateChain(good: boolean, events: GameEvent[]): void {
@@ -270,21 +297,13 @@ export class Game {
     this.chainLeft -= 1;
     if (good && this.chainLeft > 0) return;
     this.chain = good ? 'solved' : 'failed';
-    const points = good ? this.config.chain.bonus : 0;
+    const points = good ? this.config.chain!.bonus : 0;
     this._score += points;
-    events.push({ type: 'chain', phase: this.chain, title: this.script.chain.story.title, points });
+    events.push({ type: 'chain', phase: this.chain, title: this.script.chain!.story.title, points });
   }
 
   private end(status: 'won' | 'lost', events: GameEvent[]): void {
     this._status = status;
-    events.push({ type: 'end', status });
+    events.push({ type: 'end', status, bonus: this._bonus });
   }
-}
-
-function mostMissed<K extends string>(keys: readonly K[], counts: Readonly<Record<K, number>>): K | null {
-  let worst: K | null = null;
-  for (const key of keys) {
-    if (counts[key] > (worst === null ? 0 : counts[worst])) worst = key;
-  }
-  return worst;
 }

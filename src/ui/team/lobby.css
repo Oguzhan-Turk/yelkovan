@@ -1,0 +1,948 @@
+/*
+ * The waiting room: the picture has the whole window, the room stands in the middle of it on its street, and
+ * what there is to press keeps to the edges. play-view.ts (`fitLobby`) says where the room is: --lobby-left and
+ * --lobby-right are the town to either side of it, --lobby-under what is below it, --lobby-side its own size.
+ */
+.screen.team.is-downstairs {
+  position: fixed;
+  inset: 0;
+  display: block;
+  max-width: none;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  background: #060a18;
+}
+
+.team[data-stage='lobby'] > :is(.team-crew, .task) {
+  display: none;
+}
+
+.team.is-downstairs > :is(.room, .team-console) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.team.is-downstairs .room__canvas {
+  position: absolute;
+  border-radius: 0;
+  pointer-events: auto;
+}
+
+/* At the foot of the room, clear of the mat before the door */
+.team.is-downstairs .log {
+  inset: auto 0 calc(var(--lobby-under) + 8px) calc(var(--lobby-left) - var(--lobby-right));
+  max-width: calc(var(--lobby-side) * 0.54);
+}
+
+.team.is-downstairs > .signals {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  --cap: 44px;
+  grid-template-columns: repeat(2, 50px);
+  gap: 8px;
+  background: none;
+  box-shadow: none;
+  filter: saturate(0.85) brightness(0.88);
+}
+
+.team.is-downstairs .signal {
+  min-height: 52px;
+}
+
+.lobby-panel > :not(.lobby-things) {
+  pointer-events: auto;
+}
+
+/* --- While the doors are open: the same picture, with nobody in the way of it --- */
+
+.team[data-stage='draw'] > .hud {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 1;
+}
+
+.team[data-stage='draw'] > .team-crew {
+  display: none;
+}
+
+.team[data-stage='draw'] > .task {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 60px);
+  right: max(12px, env(safe-area-inset-right));
+  left: calc(100% - var(--lobby-right) + 9px);
+  max-width: 310px;
+  max-height: calc(100% - 74px - 146px);
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.team[data-stage='draw'] > .task strong {
+  white-space: normal;
+}
+
+.team[data-stage='draw'] .task__line {
+  -webkit-line-clamp: 4;
+}
+
+/* --- The things in the picture, for whoever goes by the keys --- */
+
+.lobby-things {
+  position: absolute;
+}
+
+.lobby-thing {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  /* Its name is for the ear: the picture shows what it is */
+  font-size: 0;
+}
+
+.lobby-thing:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 7px rgb(10 14 24 / 0.7);
+}
+
+/* --- The ticket: how many have come on the stub, the link next to it --- */
+
+.invite.ticket {
+  --stub: 66px;
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  align-items: stretch;
+  gap: 9px;
+  width: min(236px, calc(var(--lobby-left) - 22px));
+  padding: 0 11px 0 0;
+}
+
+.invite__count {
+  flex: 0 0 var(--stub);
+  padding: 6px 4px 9px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: 700 0.76rem/1.15 var(--display);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.invite__count strong {
+  display: block;
+  margin-bottom: 1px;
+  font: 800 1.75rem/1 var(--display);
+}
+
+.invite__count:hover {
+  filter: brightness(1.15);
+}
+
+.invite__count:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+  border-radius: 12px;
+}
+
+/* Somebody is missing who is not a colleague: the link has their empty place, as the lift has */
+.invite__missing {
+  display: inline-flex;
+}
+
+.invite__missing[hidden] {
+  display: none;
+}
+
+.invite__missing svg {
+  width: 1.5em;
+  height: 1.5em;
+  color: #ffd98a;
+  stroke-dasharray: 3.2 2.2;
+}
+
+.invite.is-needed {
+  animation: link-needed 2.4s ease-in-out infinite;
+}
+
+.invite.is-wanted {
+  animation: link-wanted 0.42s ease-in-out 0.8s 4;
+}
+
+.invite__flyer {
+  position: fixed;
+  z-index: 6;
+  color: #ffd98a;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.invite__flyer svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  filter: drop-shadow(0 0 6px #ffcf6b);
+  stroke-dasharray: 3.2 2.2;
+}
+
+.invite__flyer.is-flying {
+  animation: place-flies 0.85s cubic-bezier(0.45, 0, 0.3, 1);
+}
+
+@keyframes place-flies {
+  0% {
+    opacity: 1;
+    transform: translate(var(--from-x, 0), var(--from-y, 0));
+  }
+
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes link-needed {
+  50% {
+    filter: drop-shadow(0 0 9px #ffcf6b);
+  }
+}
+
+@keyframes link-wanted {
+  50% {
+    filter: brightness(1.35) drop-shadow(0 0 10px #ffcf6b);
+  }
+}
+
+.invite__row {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px 0 13px;
+}
+
+.invite__row .gbtn {
+  width: 100%;
+  max-width: none;
+  padding-inline: 4px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.invite__link {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 2px solid #8c754a;
+  border-radius: 10px;
+  background: #fbf4e0;
+  color: #2b2014;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.invite__link:focus-visible {
+  outline: 3px solid #1c1530;
+  outline-offset: 1px;
+}
+
+.invite__status {
+  font: 700 13.5px/1.25 var(--display);
+  color: #14532f;
+}
+
+.invite__status:empty {
+  display: none;
+}
+
+/* --- The other corner: help, the wardrobe, the sound --- */
+
+.lobby-corner {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+
+.lobby-corner > *,
+.lobby-corner .mute {
+  position: relative;
+  width: 46px;
+  height: 46px;
+}
+
+:is(.lobby-corner__key, .lobby-corner .closet-door .gbtn, .lobby-corner .mute) {
+  --depth: 3px;
+  --face: rgb(38 50 79 / 0.85);
+  min-height: 46px;
+  padding: 0;
+  border: 2px solid var(--edge);
+  border-radius: 13px;
+}
+
+.lobby-corner__key .icon,
+.lobby-corner .mute .icon {
+  width: 26px;
+  height: 26px;
+  color: #ffcf6b;
+}
+
+/* The same key as at night, dressed like its neighbours */
+.lobby-corner .mute {
+  margin: 0;
+  background: var(--face);
+  box-shadow: 0 3px 0 var(--edge), 0 8px 14px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+/* Whoever wears it stands on the button */
+.lobby-corner .closet-door__face {
+  position: absolute;
+  inset: 5px 6px 7px;
+  z-index: 1;
+  border: 0;
+  border-radius: 50%;
+  background: #0f1730;
+  pointer-events: none;
+}
+
+.lobby-corner .closet-door__portrait {
+  position: absolute;
+  top: -11px;
+  left: calc(50% - 33px);
+  width: 64px;
+  height: 64px;
+}
+
+.lobby-corner .closet-door .gbtn {
+  position: absolute;
+  inset: 0;
+  font-size: 0;
+}
+
+/* --- The panel of the lift: brass, like the one inside --- */
+
+.lift-panel {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 60px);
+  right: max(12px, env(safe-area-inset-right));
+  left: calc(100% - var(--lobby-right) + 9px);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-width: 310px;
+  max-height: calc(100% - 74px - 146px);
+  padding: 9px 7px;
+  border: 5px solid;
+  border-color: #cdb78a #a08a62 #8f7a55 #b7a074;
+  border-radius: 17px;
+  background: #171f38;
+  box-shadow: 0 0 0 2px var(--edge), 0 8px 0 1px var(--edge), 0 20px 34px rgb(0 0 0 / 0.5), inset 0 0 0 2px #0a0f1f;
+  /* Out of the lift, which is on the left of it */
+  transform-origin: 0 18%;
+  animation: lift-panel-opens 0.17s ease-out;
+}
+
+/* Which game: with a second one there is something to choose */
+.lift-panel__games {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.lift-panel__games .seg__opt {
+  display: grid;
+  flex: 1 1 0;
+  padding: 4px 6px;
+  gap: 1px;
+  align-content: center;
+}
+
+.lift-panel__games .seg__opt[hidden] {
+  display: none;
+}
+
+/* Who plays on which floor: a row for each door, and beside them the key that has to be held */
+.lift-panel__doors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px;
+  gap: 6px;
+}
+
+.lift-panel__doors[hidden] {
+  display: none;
+}
+
+.lift-doors {
+  display: grid;
+  gap: 5px;
+}
+
+.lift-doors__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 3px 6px 3px 4px;
+  border: 2px solid var(--edge);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tint) 26%, #182133);
+  cursor: pointer;
+}
+
+.lift-doors__row[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--tint) 52%, #1c2639);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.lift-doors__row:disabled {
+  cursor: default;
+}
+
+.lift-doors__number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--tint);
+  color: #0c111c;
+  font: 800 17px/1 var(--display);
+}
+
+.lift-doors__faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.lift-doors__face,
+.lift-doors__free {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.lift-doors__face {
+  background: #eef1fb;
+}
+
+.lift-doors__face.is-me {
+  box-shadow: 0 0 0 3px #fff, 0 0 10px 3px rgb(255 240 200 / 0.8);
+}
+
+.lift-doors__face.is-away {
+  opacity: 0.45;
+}
+
+.lift-doors__free {
+  border: 2px dashed rgb(255 255 255 / 0.55);
+}
+
+.lift-doors.is-mixed .lift-doors__face {
+  animation: tag-dealt 0.42s 1.2s ease-out backwards;
+}
+
+.lift-doors.is-mixed .lift-doors__row:nth-child(2) .lift-doors__face {
+  animation-delay: 1.5s;
+}
+
+.lift-doors.is-mixed .lift-doors__row:nth-child(3) .lift-doors__face {
+  animation-delay: 1.8s;
+}
+
+.lift-doors.is-mixed .lift-doors__row:nth-child(4) .lift-doors__face {
+  animation-delay: 2.1s;
+}
+
+.lift-doors.is-mixed .lift-doors__face.is-me {
+  animation-delay: 2.4s;
+}
+
+.lift-doors__mix {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  touch-action: none;
+}
+
+.lift-doors__mix svg {
+  position: relative;
+}
+
+/* It fills while it is held: a press alone does nothing */
+.lift-doors__mix::before {
+  position: absolute;
+  inset: 0;
+  background: #ffcf6b;
+  content: '';
+  transform: scaleY(0);
+  transform-origin: bottom;
+}
+
+.lift-doors__mix.is-down:not(.is-off)::before {
+  transform: none;
+  transition: transform 0.55s linear;
+}
+
+.lift-doors__mix.is-shown::before {
+  animation: mix-shown 1.1s ease-in-out;
+}
+
+@keyframes mix-shown {
+  65% {
+    transform: none;
+  }
+}
+
+.lift-doors__mix.is-off {
+  filter: saturate(0.25) brightness(0.8);
+}
+
+.lift-doors__mix.is-wanted {
+  box-shadow: 0 0 0 2px #ffe2a0, 0 0 14px 2px rgb(255 206 120 / 0.7);
+}
+
+@keyframes tag-dealt {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) rotateY(180deg) scale(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lift-doors.is-mixed .lift-doors__face {
+    animation: none;
+  }
+
+  .invite.is-needed,
+  .invite__flyer.is-flying {
+    animation: none;
+  }
+
+  .invite.is-needed {
+    filter: drop-shadow(0 0 7px #ffcf6b);
+  }
+}
+
+/* The third one is not always there, and has a row of its own */
+.lift-panel__games .seg__opt:nth-child(3) {
+  flex-basis: 100%;
+}
+
+.lift-panel__games .seg__opt:disabled {
+  opacity: 0.55;
+}
+
+/* It can be pressed all the same: what is missing shows in the picture */
+.lift-panel__foot > .gbtn.is-short {
+  filter: saturate(0.25) brightness(0.8);
+}
+
+/* Shut, it is only its two buttons */
+.lift-tab {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 60px);
+  left: calc(100% - var(--lobby-right) + 9px);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 4px 14px 4px 10px;
+  border-color: #a08a62;
+}
+
+/* Whoever has pressed the lift in the picture needs no second way to it, unless a finger is all they have */
+@media (hover: hover) and (min-width: 700px) {
+  .lift-tab.is-spare {
+    display: none;
+  }
+}
+
+.lift-tab__arrows {
+  width: 16px;
+  height: 24px;
+  background: #ffcf6b;
+  clip-path: polygon(50% 0, 100% 42%, 0 42%, 0 58%, 100% 58%, 50% 100%, 0 58%, 0 42%);
+}
+
+@keyframes lift-panel-opens {
+  from {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.94);
+  }
+}
+
+.lift-panel__foot {
+  display: grid;
+  flex: none;
+  gap: 9px;
+}
+
+.lift-panel .stepper {
+  flex: 1 1 auto;
+  gap: 3px;
+}
+
+.lift-panel .stepper__step {
+  flex: none;
+  width: 34px;
+  padding: 0;
+}
+
+.lift-panel .stepper__value {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  font: 800 0.92rem/1.2 var(--display);
+  white-space: nowrap;
+}
+
+.lift-panel__foot > .gbtn {
+  max-width: none;
+  padding-inline: 6px;
+}
+
+.lift-panel__wait {
+  /* Words, and nothing that could be pressed */
+  padding: 6px 4px;
+  color: var(--muted);
+  font: 700 0.92rem/1.35 var(--display);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* A finger needs more than a mouse */
+@media (hover: none) {
+  .lift-panel .stepper__step {
+    flex-basis: 44px;
+    width: 44px;
+  }
+  .lobby-settings .letters .gbtn {
+    min-height: 44px;
+  }
+}
+
+/* --- Behind the cog --- */
+
+.lobby-settings,
+.lobby-settings__part {
+  display: grid;
+  gap: 15px;
+}
+
+.lobby-settings [hidden] {
+  display: none;
+}
+
+.lobby-settings__part + .lobby-settings__part:not([hidden]) {
+  padding-top: 15px;
+  border-top: 2px solid rgb(255 255 255 / 0.1);
+}
+
+.lobby-settings > .lobby-settings__part[hidden]:first-child + .lobby-settings__part,
+.lobby-settings > .lobby-settings__part[hidden]:first-child + .lobby-settings__part[hidden] + .lobby-settings__part {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The name of the house, letter by letter in the grooves of the felt */
+.letters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 10px;
+}
+
+.letters label {
+  grid-column: 1 / -1;
+  color: #ffcf6b;
+  font: 800 0.88rem/1.2 var(--display);
+}
+
+.letters__name {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 2px solid #0a0f1f;
+  border-radius: 9px;
+  background: repeating-linear-gradient(#0e1530 0 5px, #141d3c 5px 7px);
+  color: #fff;
+  font: 800 1.15rem/1.2 var(--display);
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 #060a18;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.letters__name:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+}
+
+/* Co-workers for a small crowd: how many people there should be in all */
+.helpers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.helpers__call {
+  font: 800 1rem/1.2 var(--display);
+}
+
+.helpers__hint {
+  grid-column: 1 / -1;
+  color: #c9d3e4;
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+.helpers__count {
+  color: #ffcf6b;
+  font: 700 0.88rem/1.2 var(--display);
+}
+
+.helpers .helpers__sizes {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  width: auto;
+  margin-top: 5px;
+}
+
+.helpers .helpers__sizes .seg__opt {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.helpers .helpers__sizes .seg__opt:first-child {
+  flex-grow: 1.8;
+}
+
+/* --- The news, which stand beside this page (index.ts): under the ticket, where nothing is pressed --- */
+
+.team[data-stage='lobby'] ~ .toasts {
+  inset: 210px auto auto max(14px, env(safe-area-inset-left));
+  width: min(236px, calc(var(--lobby-left) - 22px));
+  padding: 0;
+}
+
+/* --- Upright: the room on top, the panel comes up from below it --- */
+
+@media (orientation: portrait) {
+  .invite.ticket {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    --stub: 62px;
+    width: min(236px, calc(100% - 178px));
+    min-height: 58px;
+  }
+  /* No room for four in a row beside the ticket */
+  .lobby-corner > .lobby-corner__key[title='Ayarlar'] {
+    position: absolute;
+    top: 54px;
+    right: 0;
+  }
+  .invite__count {
+    padding-block: 3px 5px;
+    font-size: 0.72rem;
+  }
+  .invite__count strong {
+    margin: 0;
+    font-size: 1.35rem;
+  }
+  .invite__row {
+    gap: 5px;
+    padding: 5px 0 9px;
+  }
+  .invite__row .gbtn {
+    min-height: 44px;
+  }
+  /* The link to copy by hand needs the width, until the picture is pressed again */
+  .invite.ticket:has(.invite__link:not([hidden])) {
+    z-index: 2;
+    width: min(420px, calc(100% - 16px));
+  }
+  .invite:has(.invite__link:not([hidden])) .invite__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .invite:has(.invite__link:not([hidden])) .invite__status {
+    grid-column: 1 / -1;
+  }
+  .lobby-corner {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+  .team.is-downstairs > .signals {
+    right: 0;
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 4px);
+    left: 0;
+    grid-template-columns: repeat(4, 56px);
+    justify-content: center;
+  }
+  .team[data-stage='draw'] > .task {
+    top: calc(100% - var(--lobby-under) + 6px);
+    right: 8px;
+    left: 8px;
+    max-width: 560px;
+    max-height: calc(var(--lobby-under) - 88px);
+    margin-inline: auto;
+  }
+  .team[data-stage='lobby']:has(.is-lift-open) > .signals {
+    visibility: hidden;
+  }
+  .team[data-stage='lobby'] ~ .toasts {
+    inset: auto 0 calc(var(--lobby-under) + 58px);
+    width: auto;
+    padding: 0 16px;
+  }
+  .lift-panel {
+    top: auto;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: 8px;
+    max-width: 560px;
+    max-height: calc(var(--lobby-under) - 6px - max(8px, env(safe-area-inset-bottom)));
+    margin-inline: auto;
+    padding: 8px;
+    border-width: 4px;
+    transform-origin: 50% 0;
+    animation-name: lift-panel-rises;
+  }
+  .lift-tab {
+    top: calc(100% - var(--lobby-under) + 10px);
+    left: 50%;
+    translate: -50% 0;
+  }
+  .lift-panel .stepper__value {
+    font-size: 1rem;
+  }
+  /* All of it at once, with nothing to scroll for: three doors and more stand two by two */
+  .lift-doors:has(> :nth-child(3)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lift-doors:has(> :nth-child(3)) .lift-doors__face,
+  .lift-doors:has(> :nth-child(3)) .lift-doors__free {
+    width: 25px;
+    height: 25px;
+  }
+  .lift-panel__foot:has(.lift-doors > :nth-child(3)) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+  .lift-panel__foot:has(.lift-doors > :nth-child(3)) > * {
+    flex: 1 1 100%;
+  }
+  .lift-panel__foot:has(.lift-doors > :nth-child(3)) > :is(.stepper, .gbtn) {
+    flex: 1 1 40%;
+  }
+  .lift-panel__foot:has(.lift-doors > :nth-child(3)) > .gbtn {
+    font-size: 1rem;
+  }
+}
+
+/* A small phone: the keys and what they do fit under the room */
+@media (orientation: portrait) and (max-height: 700px) {
+  .lift-panel {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+  .lift-panel__foot {
+    gap: 5px;
+  }
+  .lift-panel__foot > .gbtn {
+    --depth: 3px;
+    min-height: 48px;
+    padding-block: 3px;
+    font-size: 1rem;
+  }
+}
+
+@keyframes lift-panel-rises {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+/* --- Phones on their side: little height, so the panel has all of it --- */
+
+@media (max-height: 620px) and (orientation: landscape) {
+  .team[data-stage='lobby']:has(.is-lift-open) > .signals,
+  .is-lift-open > .lobby-corner {
+    visibility: hidden;
+  }
+  .lift-panel {
+    top: 8px;
+    max-height: calc(100% - 22px);
+  }
+  .lift-panel__foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .lift-panel :is(.stepper, .lift-panel__wait, .lift-panel__games) {
+    flex: 1 1 100%;
+  }
+  .lift-panel__foot > .gbtn {
+    flex: 1 1 0;
+    order: 1;
+    font-size: 1rem;
+  }
+  .team[data-stage='lobby'] ~ .toasts {
+    inset: auto auto 12px max(14px, env(safe-area-inset-left));
+  }
+}
+
+/* The smallest: the room to the left, and everything beside it */
+@media (max-width: 699px) and (orientation: landscape) {
+  .invite.ticket {
+    right: 8px;
+    left: auto;
+    top: 64px;
+    width: min(200px, calc(var(--lobby-right) - 12px));
+  }
+  .is-lift-open > .invite {
+    visibility: hidden;
+  }
+  /* Under the ticket, which has its place here */
+  .lift-tab {
+    top: 146px;
+  }
+  .team.is-downstairs > .signals {
+    right: 10px;
+    grid-template-columns: repeat(4, 48px);
+    gap: 4px;
+  }
+  .team[data-stage='lobby'] ~ .toasts {
+    inset: auto auto 64px 14px;
+    width: var(--lobby-side);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lift-panel {
+    animation: none;
+  }
+}

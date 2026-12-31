@@ -1,0 +1,672 @@
+/*
+ * A night of a team: the picture has the whole window, and the interface keeps to its edges. It is
+ * never more than a quarter larger than on a window of 1280 pixels (docs/game-design-faz-12.md §6);
+ * what a larger window has room for is more of the world.
+ */
+@media (min-width: 1281px) and (min-height: 801px) {
+  :root[data-mode='team'] {
+    --px: clamp(1px, min(0.125vh, 0.078125vw), 1.25px);
+  }
+}
+
+.screen.team[data-stage='night'] {
+  position: fixed;
+  inset: 0;
+  display: block;
+  max-width: none;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  background: #060a18;
+}
+
+.house {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The picture before, while it goes over into the next one */
+.house--over {
+  pointer-events: none;
+}
+
+.house--over.is-going {
+  opacity: 0;
+  transition: opacity 0.35s ease-in-out;
+}
+
+/* As large as the window, and nothing to press but the picture in it */
+.team[data-stage='night'] > .room {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.team[data-stage='night'] .room__canvas {
+  position: absolute;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: auto;
+}
+
+.team[data-stage='night'] .lift-call {
+  top: auto;
+  bottom: 14px;
+  pointer-events: auto;
+}
+
+.team[data-stage='night'] > :is(.hud, .team-crew, .task, .signals, .team-console) {
+  position: absolute;
+  transition: opacity 0.35s;
+}
+
+.team[data-stage='night'].is-arriving > :is(.hud, .team-crew, .task, .signals, .team-console) {
+  transition: none;
+  opacity: 0;
+}
+
+/* --- Upper corners --- */
+
+.team[data-stage='night'] > .hud {
+  top: max(16px, env(safe-area-inset-top));
+  /* play-view.ts says where the building with everything beside it begins */
+  right: max(var(--apart, 0px), env(safe-area-inset-right));
+  left: max(var(--apart, 0px), env(safe-area-inset-left));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+  color: #cdd6e8;
+  text-shadow: 0 1px 4px rgb(5 8 18 / 0.7);
+}
+
+.team[data-stage='night'] .hud__time {
+  display: grid;
+  gap: 8px;
+}
+
+.team[data-stage='night'] .hud__clock {
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* The dots say it, the windows of the floor, and the mug beside our feet */
+.team[data-stage='night'] :is(.hud__night, .hud__meter) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.night-dots {
+  display: none;
+  gap: 5px;
+}
+
+.team[data-stage='night'] .night-dots {
+  display: flex;
+}
+
+.night-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(205 214 232 / 0.26);
+}
+
+.night-dot--over {
+  background: rgb(205 214 232 / 0.62);
+}
+
+.night-dot--now {
+  background: #d9a441;
+}
+
+.team[data-stage='night'] .hud__points {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.team[data-stage='night'] .hud__points > * {
+  pointer-events: auto;
+}
+
+.team[data-stage='night'] .hud__score {
+  margin-right: 4px;
+  font-size: 17px;
+}
+
+/* --- Under the clock: what kind of night it is, and what the floor has --- */
+
+.team[data-stage='night'] > .team-crew {
+  /* Beside the clock: under it a station opens */
+  top: 14px;
+  left: calc(max(var(--apart, 0px), env(safe-area-inset-left)) + 112px);
+  display: block;
+  max-width: 150px;
+  visibility: visible;
+  opacity: 0.9;
+}
+
+/* Everybody is in the picture, with their name */
+.team[data-stage='night'] .crew {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.team[data-stage='night'] .hud__extras {
+  flex-wrap: wrap;
+}
+
+/* --- What the picture cannot say yet: one small label --- */
+
+.team[data-stage='night'] > .task {
+  z-index: 1;
+  top: 150px;
+  left: max(var(--apart, 0px), env(safe-area-inset-left));
+  width: max-content;
+  max-width: 160px;
+  padding: 6px 10px 7px;
+  border-width: 1px;
+  border-radius: 11px;
+  box-shadow: none;
+  background: rgb(20 28 48 / 0.86);
+  color: #dbe3f2;
+}
+
+.team[data-stage='night'] > .task:not(.is-shown) {
+  display: block;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.team[data-stage='night'] > .task strong {
+  display: block;
+  font-size: 13.5px;
+  white-space: normal;
+}
+
+.team[data-stage='night'] > .task :is(.task__line, .task__chips) {
+  display: none;
+}
+
+.team[data-stage='night'] .task__time {
+  font-size: 17px;
+}
+
+.team[data-stage='night'] .task__slots {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.team[data-stage='night'] .task .slot {
+  padding: 0 7px 0 5px;
+  font-size: 11.5px;
+}
+
+/* --- Lower corners --- */
+
+.team[data-stage='night'] > .signals {
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: max(var(--apart, 0px), env(safe-area-inset-left));
+  --cap: 42px;
+  display: grid;
+  grid-template-columns: repeat(4, 48px);
+  gap: 2px;
+  width: max-content;
+  background: none;
+  box-shadow: none;
+  filter: saturate(0.85) brightness(0.86);
+}
+
+.team[data-stage='night'].is-cat > .signals {
+  display: none;
+}
+
+.team[data-stage='night'] .signal {
+  min-height: 50px;
+}
+
+/* Everything in it knows its own place; between them one presses the room */
+.team[data-stage='night'] > .team-console {
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.team[data-stage='night'] > .team-console > * {
+  pointer-events: auto;
+}
+
+.team[data-stage='night'] > .team-console > .device {
+  pointer-events: none;
+}
+
+.team[data-stage='night'].is-cat > .team-console {
+  inset: auto max(var(--apart, 0px), env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) auto;
+  width: 336px;
+}
+
+/* On the right, over the lamps */
+.team[data-stage='night'] .pranks {
+  position: absolute;
+  right: max(var(--apart, 0px), env(safe-area-inset-right));
+  bottom: 76px;
+  box-sizing: border-box;
+  width: min(var(--column, 200px), 260px);
+  margin: 0;
+}
+
+.team[data-stage='night'] .pranks ul {
+  grid-template-columns: 1fr;
+}
+
+.team[data-stage='night'] .dawn-slot {
+  position: absolute;
+  right: max(var(--apart, 0px), env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: max(var(--column, 200px), 250px);
+}
+
+/* Nor is there anything else as bright as the way down */
+.team[data-stage='night']:has(.device.is-unlit) > :is(.hud, .team-crew, .signals) {
+  opacity: 0.5;
+}
+
+/* What hands can do: over the signs, and only while there is something in them */
+.hand-keys {
+  position: absolute;
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 54px);
+  left: max(var(--apart, 0px), env(safe-area-inset-left));
+  --cap: 42px;
+  display: grid;
+  grid-template-columns: repeat(2, 48px);
+  gap: 2px;
+}
+
+.hand-keys .signal {
+  min-height: 50px;
+}
+
+/* Each has its own place all night, whether the other is there or not */
+.hand-keys .signal[hidden] {
+  display: grid;
+  visibility: hidden;
+}
+
+/* Free hands are what is missing here */
+.hand-keys .signal.is-wanted .signal__cap {
+  animation: put-now 0.75s ease-in-out infinite;
+}
+
+@keyframes put-now {
+  50% {
+    transform: translateY(4px) scale(1.16);
+    box-shadow: 0 0 0 4px rgb(255 214 130 / 0.55), 0 0 18px 6px rgb(255 214 130 / 0.6);
+    filter: brightness(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-keys .signal.is-wanted .signal__cap {
+    outline: 3px solid #ffd682;
+    animation: none;
+  }
+}
+
+.team:is(:not([data-stage='night']), .is-cat, .is-broadcast) > .hand-keys {
+  display: none;
+}
+
+.hand-keys .signal__cap {
+  background: radial-gradient(circle at 40% 25%, #8a6a35, #4d3819 70%);
+  color: #ffeccb;
+}
+
+/* Small, over it, away from its letter: which way it goes */
+.hand-keys__thing {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+}
+
+.hand-keys .signal:has(.hand-keys__thing) .icon {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  left: -5px;
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #4d3819;
+}
+
+.hand-keys .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* What has just happened: over the keys for the hands, because the foot of the building is where one answers */
+.team[data-stage='night'] .log {
+  inset: auto auto calc(max(20px, env(safe-area-inset-bottom)) + 112px) max(var(--apart, 0px), env(safe-area-inset-left));
+  box-sizing: border-box;
+  max-width: var(--column, 200px);
+  margin: 0;
+  background: rgb(10 14 24 / 0.72);
+  font-size: 13px;
+  text-align: left;
+  transform: none;
+  opacity: 0.92;
+}
+
+/* --- The morning, in the same room: words at the foot of the building --- */
+
+.dawn-panel {
+  display: grid;
+  gap: 10px;
+  filter: brightness(0.88);
+}
+
+.dawn-panel__head {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.dawn-panel__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dawn-panel__line h1 {
+  font: 800 1.3rem/1.15 var(--display);
+}
+
+.dawn-panel__line .num {
+  color: #ffe0a3;
+  font-size: 0.95rem;
+}
+
+.dawn-panel .countdown__number {
+  font-size: 22px;
+}
+
+/* Paper is the brightest thing in any morning, and there is nothing to see on it yet */
+.dawn-panel :is(.slip, .ticket) {
+  filter: brightness(0.8);
+}
+
+.dawn-panel .verdict__tally {
+  font-size: 0.85rem;
+}
+
+.dawn-panel .visits {
+  padding: 10px 14px;
+}
+
+/* --- A narrow window: the interface is under the picture --- */
+
+@media (orientation: portrait), (max-width: 699px) {
+  .team[data-stage='night'].is-cat > .team-console {
+    inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
+    width: auto;
+  }
+  /* Over the signs, on one line: a sheet has the place while there is something to answer */
+  .team[data-stage='night'] .pranks {
+    right: 8px;
+    bottom: 60px;
+    left: 8px;
+    width: auto;
+  }
+  .team[data-stage='night'] .pranks ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .team[data-stage='night'] .dawn-slot {
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: 8px;
+    width: auto;
+  }
+  /* As high as play-view.ts keeps free for it, whatever there is to say: nobody in the room stands behind it */
+  .team[data-stage='night'] .dawn-panel {
+    height: 268px;
+    align-content: start;
+    overflow-y: auto;
+    gap: 7px;
+  }
+  /* There is room for the count, the guests in short, and one thing to read; the next night can wait for the night */
+  .team[data-stage='night'] .dawn-panel {
+    gap: 5px;
+  }
+  .dawn-panel .visits {
+    padding: 5px 12px 6px;
+  }
+  .dawn-panel .visits h2 {
+    margin-bottom: 3px;
+    font-size: 0.92rem;
+  }
+  .dawn-panel .visits li {
+    font-size: 0.8rem;
+  }
+  .dawn-panel .visits ul {
+    gap: 2px;
+  }
+  .dawn-panel .visits li:nth-child(n + 4),
+  .dawn-panel:has(.dawn__news:not([hidden])) .ticket {
+    display: none;
+  }
+  .dawn-panel .dawn__news {
+    padding-block: 5px;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+  .dawn-panel__head {
+    gap: 3px;
+    padding: 6px 12px 8px;
+  }
+  /* At the end of the row of signs, which leaves them their two places: over it something is being said */
+  .hand-keys {
+    --cap: 38px;
+    right: 8px;
+    bottom: calc(var(--under, 0px) + 10px);
+    left: auto;
+    grid-template-columns: 50px 50px;
+    gap: 4px;
+  }
+  .hand-keys .signal {
+    min-height: 44px;
+  }
+  /* play-view.ts says what stands under them */
+  .team[data-stage='night'] > .signals {
+    --cap: 36px;
+    right: 116px;
+    bottom: calc(var(--under, 0px) + 10px);
+    left: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: auto;
+    filter: saturate(0.8) brightness(0.62);
+  }
+  .team[data-stage='night'] .signal {
+    min-height: 44px;
+  }
+  .team[data-stage='night'] > .team-crew {
+    top: 45px;
+    left: 12px;
+    max-width: 60%;
+  }
+  .team[data-stage='night'] .hud__extras .surprise-chip span {
+    display: none;
+  }
+  /* In front of the building, on the ground: nothing rings there. What is being said moves up a line */
+  .team[data-stage='night'] > .task.is-shown {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    inset: auto 8px calc(var(--under, 0px) + 57px) 8px;
+    width: fit-content;
+    max-width: calc(100% - 16px);
+    margin-inline: auto;
+    padding: 3px 9px;
+  }
+  .team[data-stage='night'] .task__slots {
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+  .team[data-stage='night'].has-task .log {
+    bottom: calc(var(--under, 0px) + 90px);
+  }
+  .team[data-stage='night'] .log {
+    /* Over the round keys, on the ground in front of the building: every clock is above that */
+    inset: auto 8px calc(var(--under, 0px) + 57px) 8px;
+    width: fit-content;
+    max-width: calc(100% - 16px);
+    margin-inline: auto;
+    font-size: 12.5px;
+    transform: none;
+  }
+
+  .team[data-stage='night'] > .hud {
+    top: max(7px, env(safe-area-inset-top));
+    right: 8px;
+    left: 12px;
+    align-items: center;
+  }
+  .team[data-stage='night'] .hud__time {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 9px;
+  }
+  .team[data-stage='night'] .hud__clock {
+    font-size: 21px;
+  }
+  .team[data-stage='night'] .hud__points {
+    gap: 5px;
+  }
+  .team[data-stage='night'] .hud__score {
+    margin-right: 0;
+    font-size: 14px;
+  }
+  .team[data-stage='night'] .night-dots {
+    gap: 3px;
+  }
+  .team[data-stage='night'] .night-dot {
+    width: 6px;
+    height: 6px;
+  }
+  .team[data-stage='night'] .hud__points .team-leave:not(.team-guests, .team-finish) {
+    padding-inline: 10px;
+  }
+}
+
+/* A small laptop: what stands beside the building takes less, so that the room can have its size (house-plan.ts) */
+@media (min-width: 700px) and (max-width: 1279px) and (min-height: 501px) and (orientation: landscape) {
+  .team[data-stage='night'] .hud__points {
+    gap: 6px;
+  }
+  .team[data-stage='night'] .gbtn:is(.team-guests, .team-finish) {
+    width: 40px;
+    padding: 0;
+  }
+  .team[data-stage='night'] :is(.team-guests, .team-finish) .icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+  .team[data-stage='night'] :is(.team-guests, .team-finish) span {
+    display: none;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1279px) and (min-height: 501px) and (orientation: landscape) {
+  .team[data-stage='night'] .hud__extras .surprise-chip span {
+    display: none;
+  }
+}
+
+/* The smallest phones: the count, and one thing to read under it */
+@media (max-width: 699px) and (max-height: 619px) {
+  .team[data-stage='night'] .dawn-panel {
+    height: 150px;
+  }
+}
+
+/* A phone on its side: everything there is stands to the left and right of the building */
+@media (max-height: 500px) and (orientation: landscape) {
+  .team[data-stage='night'] > .hud {
+    top: 6px;
+  }
+  .team[data-stage='night'] .hud__clock {
+    font-size: 18px;
+  }
+  .team[data-stage='night'] > .team-crew {
+    top: 52px;
+    max-width: 90px;
+  }
+  .team[data-stage='night'] .hud__extras .surprise-chip span {
+    display: none;
+  }
+  .team[data-stage='night'] > .task {
+    top: 84px;
+    max-width: 130px;
+  }
+  .team[data-stage='night'] > .signals {
+    --cap: 30px;
+    bottom: 4px;
+    grid-template-columns: repeat(4, 38px);
+    gap: 0;
+  }
+  .hand-keys {
+    --cap: 30px;
+    right: max(var(--apart, 0px), env(safe-area-inset-right));
+    bottom: 50px;
+    left: auto;
+  }
+  .team[data-stage='night'] .signal {
+    min-height: 44px;
+  }
+  .team[data-stage='night'].is-cat > .team-console {
+    bottom: 6px;
+    width: min(300px, 38vw);
+  }
+  .team[data-stage='night'] .dawn-slot {
+    bottom: 6px;
+    max-height: calc(100% - 60px);
+    overflow-y: auto;
+  }
+  .team[data-stage='night'] .log {
+    font-size: 12px;
+  }
+}
+
+/* For sharing the screen: the building, and one sentence under it. */
+.team.is-broadcast[data-stage='night'] > .caption-bar {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  left: 20px;
+  width: auto;
+}
+
+.team.is-broadcast[data-stage='night'] > :is(.hud, .team-crew, .task, .signals, .team-console) {
+  display: none;
+}

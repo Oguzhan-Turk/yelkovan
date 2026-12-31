@@ -1,0 +1,593 @@
+/*
+ * How it went (docs/game-design-faz-8.md §2): one report plate under the scene, with the title
+ * as a plaque, the numbers as counters and the card for sharing. The welcome of a friend's
+ * link and the arrival at the lighthouse stand on the same plate.
+ */
+
+.end .vista__body {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 780px);
+}
+
+.end__outcome {
+  outline: none;
+}
+
+.end__outcome.is-won {
+  color: #7fe9bd;
+}
+
+.end__outcome.is-lost {
+  color: #ffaaa5;
+}
+
+.end__nights {
+  display: block;
+  font: 800 clamp(3.4rem, 7vw, 5.2rem) / 0.92 var(--display);
+  color: #fff;
+}
+
+.end__outcome:has(.end__nights) {
+  color: #fff;
+}
+
+/* --- The report -------------------------------------------------------------------- */
+
+.end .report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 20px;
+  align-items: start;
+}
+
+.report__text {
+  display: grid;
+  gap: 14px;
+}
+
+/* Brass, with the words punched into it */
+.plaque {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 16px 30px 17px;
+  border: 2px solid #4a300a;
+  border-radius: 12px;
+  background: linear-gradient(105deg, transparent 32%, rgb(255 255 255 / 0.42) 40% 45%, transparent 54%), linear-gradient(#f7dc97, #dba94a);
+  box-shadow: 0 4px 0 #4a300a, inset 0 0 0 3px rgb(255 240 200 / 0.55), inset 0 0 0 4px rgb(110 72 14 / 0.4);
+  color: #2b1a04;
+  text-align: center;
+}
+
+.plaque::before,
+.plaque::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(-45deg, transparent 42%, #4a300a 42% 58%, transparent 58%), radial-gradient(circle at 35% 30%, #fff3cf, #9a6a1f);
+  box-shadow: 0 0 0 1px #6b470f;
+}
+
+.plaque::before {
+  left: 11px;
+}
+
+.plaque::after {
+  right: 11px;
+}
+
+.plaque__name {
+  font: 800 clamp(1.65rem, 4.2vw, 2.5rem) / 1.08 var(--display);
+  text-shadow: 0 1px 0 rgb(255 246 214 / 0.8);
+  text-wrap: balance;
+}
+
+.plaque__line {
+  font: 700 1rem/1.35 var(--display);
+  text-wrap: balance;
+}
+
+/* The card as it will be sent, lying on the plate */
+.report__card {
+  display: block;
+  width: 212px;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  margin: 4px 4px 0 0;
+  border: 4px solid #f4ecd9;
+  border-radius: 10px;
+  background: #0c111c;
+  box-shadow: 0 10px 22px rgb(0 0 0 / 0.5);
+  rotate: 2deg;
+}
+
+.report__run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 22px;
+}
+
+.report__run .perk-list {
+  justify-content: center;
+}
+
+/* One moon per night */
+.nightline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  list-style: none;
+}
+
+.nightline li {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #f4efd8;
+  box-shadow: inset -5px -2px 0 1px #cbbf94, 0 0 0 2px rgb(5 9 18 / 0.5);
+}
+
+.nightline .is-abandoned {
+  background: none;
+  box-shadow: none;
+  border: 2px dashed var(--plate-soft);
+}
+
+.nightline .is-fallen {
+  background: var(--red);
+  box-shadow: 0 0 0 2px rgb(5 9 18 / 0.5), 0 0 12px rgb(255 95 87 / 0.8);
+}
+
+.report__notes {
+  font: 800 1.1rem/1.35 var(--display);
+  text-align: center;
+  text-wrap: balance;
+  color: #ffd98a;
+}
+
+.report__worst {
+  font: 600 0.92rem/1.4 var(--display);
+  text-align: center;
+  text-wrap: balance;
+  color: var(--plate-soft);
+}
+
+/* --- Head to head --------------------------------------------------------------------- */
+
+.duel {
+  --side-won: var(--plate-soft);
+  padding: 10px 14px 12px;
+  border: 2px solid var(--side-won);
+  border-radius: 14px;
+  background: rgb(5 9 18 / 0.5);
+  text-align: center;
+}
+
+.duel--win {
+  --side-won: var(--green);
+}
+
+.duel--loss {
+  --side-won: #ff7d76;
+}
+
+.duel__verdict {
+  font: 700 1.05rem/1.3 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.duel__verdict strong {
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.duel table {
+  width: 100%;
+  margin-top: 6px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.duel th,
+.duel td {
+  padding: 2px 4px;
+  overflow-wrap: anywhere;
+}
+
+.duel thead th {
+  font: 800 1rem/1.3 var(--display);
+}
+
+.duel tbody td {
+  font: 800 1.25rem/1.25 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.duel tbody th {
+  font: 600 0.9rem/1.2 var(--display);
+  color: var(--plate-soft);
+}
+
+.duel__title {
+  margin-top: 5px;
+  font: 700 0.95rem/1.3 var(--display);
+  color: #ffd98a;
+}
+
+/* --- Buttons ------------------------------------------------------------------------------ */
+
+.end__cta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.end__cta .gbtn {
+  padding-inline: 0.7em;
+  transition: transform 70ms ease-out, box-shadow 70ms ease-out, filter 120ms, opacity 200ms;
+}
+
+.end__cta[inert] .gbtn {
+  opacity: 0.6;
+}
+
+.end__cta .gbtn--quiet {
+  color: #dbe3f2;
+}
+
+.end__cta--main {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+.end__status {
+  min-height: 1.4em;
+  font: 700 0.95rem/1.4 var(--display);
+  text-align: center;
+  color: #74ebb8;
+}
+
+.end__hint {
+  font: 600 0.9rem/1.4 var(--display);
+  text-align: center;
+  color: #c3cde0;
+}
+
+/* --- The welcome of a friend's link ----------------------------------------------------------- */
+
+.welcome .vista__body {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 640px);
+}
+
+.welcome .rival {
+  display: grid;
+  gap: 8px;
+  /* The colour of whoever has sent it */
+  border-top: 7px solid var(--tint);
+  text-align: center;
+  font: 600 1.05rem/1.4 var(--display);
+}
+
+.rival p {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.rival__title {
+  color: #ffd98a;
+}
+
+.welcome .guide {
+  border-color: rgb(255 255 255 / 0.14);
+  background: rgb(5 9 18 / 0.5);
+}
+
+.welcome .plate :is(.guide dd, .note) {
+  color: var(--plate-soft);
+}
+
+.welcome__cta,
+.arrival__cta {
+  display: flex;
+  gap: 12px;
+}
+
+.welcome__cta .gbtn--big {
+  flex: 1;
+}
+
+.welcome__cta .gbtn--quiet {
+  max-width: 34%;
+}
+
+:is(.welcome__cta, .arrival__cta) .gbtn--quiet {
+  color: #dbe3f2;
+}
+
+/* --- The arrival at the lighthouse -------------------------------------------------------------- */
+
+.arrival .vista__body {
+  display: grid;
+  width: min(100%, 560px);
+}
+
+.arrival__plate {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  text-align: center;
+}
+
+.arrival__plate h1 {
+  font: 800 clamp(1.5rem, 5.6vw, 2.1rem) / 1.2 var(--display);
+  text-wrap: balance;
+  outline: none;
+}
+
+.arrival .arrival__place {
+  margin: 0;
+  font: 800 clamp(1.2rem, 3vw, 2rem) / 1.15 var(--display);
+  color: #fff;
+}
+
+.arrival__cta {
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+}
+
+.arrival__cta .gbtn--big {
+  flex: 1 1 240px;
+}
+
+/* --- Motion ---------------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .plaque {
+    animation: plaque-on 420ms 120ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+  }
+  .report__card {
+    animation: card-down 480ms 320ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .end__cta .gbtn {
+    transition: none;
+  }
+}
+
+@keyframes plaque-on {
+  from {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes card-down {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) rotate(9deg);
+  }
+}
+
+/* --- Screens ------------------------------------------------------------------------------------------ */
+
+/* Somebody who has never played reads how it works beside the challenge. */
+@media (min-width: 1000px) {
+  .welcome .vista__body:has(.welcome__how) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    gap: 18px 24px;
+    width: min(100%, 1080px);
+  }
+  .welcome__how {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: start;
+    margin-top: -50px;
+  }
+  .welcome__cta {
+    align-self: start;
+  }
+}
+
+/* What to do next stands beside the report. */
+@media (min-width: 1000px) {
+  .end .vista__body {
+    grid-template-columns: minmax(0, 1fr) 290px;
+    grid-template-rows: repeat(4, auto) 1fr;
+    gap: 16px 24px;
+    width: min(100%, 1120px);
+  }
+  .report {
+    grid-row: 1 / 6;
+    align-self: start;
+  }
+  .end .vista__body > :not(.report) {
+    grid-column: 2;
+  }
+  .end__cta--main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .end__cta:not(.end__cta--main) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .end__cta .gbtn--quiet {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Always in reach on a phone, however long the result is. */
+@media (max-width: 859px) {
+  .end__cta--main,
+  .welcome__cta {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-inline: calc(-1 * var(--side));
+    padding: 10px var(--side) calc(14px + env(safe-area-inset-bottom));
+    border-top: 2px solid var(--edge);
+    background: var(--ground-low);
+  }
+  .welcome__cta {
+    margin-bottom: calc(-1 * var(--foot));
+  }
+}
+
+@media (max-width: 599px) {
+  .end .vista__body,
+  .welcome .vista__body {
+    gap: 13px;
+  }
+  .end .report {
+    gap: 12px;
+    padding: 13px 13px 15px;
+  }
+  /* The card lies beside the plaque, everything else under the two */
+  .report__text {
+    display: contents;
+  }
+  .report__text > :not(.plaque) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .plaque {
+    align-self: stretch;
+    align-content: center;
+    padding: 12px 20px 13px;
+  }
+  .plaque::before,
+  .plaque::after {
+    top: 7px;
+    width: 8px;
+    height: 8px;
+  }
+  .plaque::before {
+    left: 7px;
+  }
+  .plaque::after {
+    right: 7px;
+  }
+  .plaque__name {
+    font-size: clamp(1.25rem, 6vw, 1.6rem);
+  }
+  .plaque__line {
+    font-size: 0.92rem;
+  }
+  .report__card {
+    grid-column: 2;
+    grid-row: 1;
+    width: 92px;
+    margin: 0;
+    border-width: 3px;
+  }
+  .report__notes {
+    font-size: 1rem;
+  }
+  .end__cta {
+    gap: 9px;
+  }
+  .end__cta .gbtn {
+    padding-inline: 0.4em;
+    font-size: 0.95rem;
+  }
+  .end__cta--main .gbtn--big {
+    font-size: 1.1rem;
+  }
+  .welcome .rival {
+    gap: 5px;
+    padding: 10px 13px 12px;
+    font-size: 1rem;
+  }
+  .welcome .welcome__how {
+    padding: 10px 10px 12px;
+  }
+  .welcome .guide__row {
+    grid-template-columns: auto 82px 1fr;
+    column-gap: 9px;
+    padding: 5px 9px;
+  }
+  .welcome .guide dd {
+    font-size: 13px;
+  }
+  .duel {
+    padding: 6px 10px 8px;
+  }
+  .duel table {
+    margin-top: 2px;
+  }
+  .duel tbody td {
+    font-size: 1.1rem;
+  }
+  .duel :is(th, td) {
+    padding-block: 0;
+  }
+  .duel__title {
+    margin-top: 2px;
+  }
+  .end .end__nights {
+    font-size: 2.6rem;
+  }
+  .welcome__cta .gbtn--big {
+    padding-inline: 0.5em;
+  }
+  .welcome__cta .gbtn--quiet {
+    padding-inline: 0.6em;
+    font-size: 0.92rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .report__card {
+    width: 78px;
+  }
+  .plaque {
+    padding: 12px 12px 12px;
+  }
+  .end__cta--main {
+    grid-template-columns: 1fr 1fr;
+  }
+  .end__cta--main .gbtn--big {
+    font-size: 1rem;
+  }
+}
+
+/* A phone held sideways. */
+@media (max-height: 479px) {
+  .end__cta--main,
+  .welcome__cta {
+    padding-block: 6px 10px;
+  }
+  :is(.end__cta--main, .welcome__cta, .arrival__cta) .gbtn {
+    --depth: 4px;
+    min-height: 48px;
+    padding-block: 2px;
+    font-size: 1rem;
+  }
+  /* All of it at once: the way on must not begin below the edge */
+  .arrival__plate {
+    gap: 10px;
+    padding-block: 10px 14px;
+  }
+  .arrival__plate h1 {
+    font-size: 1.6rem;
+  }
+  .arrival__plate .pick__art {
+    width: 46px;
+    height: 46px;
+  }
+  .arrival__plate .pick__art .icon {
+    width: 26px;
+    height: 26px;
+  }
+}

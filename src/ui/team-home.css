@@ -1,0 +1,31 @@
+/* The buildings one knows, in the team's window on the home screen (team-home.ts). */
+.buildings {
+  display: grid;
+  gap: 12px;
+  max-height: min(46dvh, 420px);
+  overflow-y: auto;
+  padding-bottom: 6px;
+  list-style: none;
+}
+
+.buildings__one {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 12px 14px 14px;
+  border: 2px solid var(--edge);
+  border-radius: 16px;
+  background: linear-gradient(#26324a, #1c263a);
+}
+
+.buildings__line {
+  grid-column: 1 / -1;
+  font: 800 1.05rem/1.3 var(--display);
+  overflow-wrap: anywhere;
+}
+
+/* As wide as there is room: this is what the window is for */
+.buildings__enter {
+  justify-self: stretch;
+}

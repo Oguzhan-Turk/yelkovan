@@ -1,0 +1,552 @@
+/*
+ * A night of a team has no device: its parts are where they are needed. Six lamps at the foot of the building; and
+ * a station that rings opens while we stand at it: its words outside of the wall on its own side, and the four
+ * answers under the room, always in the same place, tied to them by a cable (bubble-plan.ts says where).
+ * What the parts look like is still said in ../device.css.
+ */
+.device.afield {
+  --lamp: 30px;
+  --say: 14px;
+  --alarm: 15.5px;
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.device.afield[hidden] {
+  display: none;
+}
+
+.afield .device__trim,
+.afield .device__resting {
+  display: none;
+}
+
+/* Only for those who do not see our hands */
+.afield .device__message {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* --- The lamps --- */
+
+.afield .queue {
+  position: absolute;
+  right: max(var(--apart, 0px), env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: min(var(--column, 200px), 260px);
+  min-height: 46px;
+  padding: 0 6px;
+  border: 2px solid var(--body-rim);
+  border-radius: 15px;
+  background: var(--body);
+  pointer-events: auto;
+  filter: brightness(0.82) saturate(0.92);
+  transition: filter 0.5s, opacity 0.35s;
+}
+
+/* Also while a station is open: it is not in their place any more */
+.device.afield.is-open .queue {
+  display: flex;
+  visibility: visible;
+}
+
+.afield .queue:not([data-head='']) {
+  --lamp: 23px;
+}
+
+.afield .chip {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+}
+
+.afield .chip__lamp {
+  width: var(--lamp);
+}
+
+/* Whose floor this is while it is not ours, or what is left of ours when that is little */
+.afield .queue:not([data-head=''])::before {
+  content: attr(data-head);
+  align-self: center;
+  margin-right: 3px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  background: var(--floor);
+  color: #0c111c;
+  font: 800 12.5px/1 var(--mono, monospace);
+}
+
+.afield .queue.is-near-the-end {
+  border-color: var(--bad);
+}
+
+.afield .queue.is-near-the-end::before {
+  background: var(--bad);
+  color: var(--on-bad);
+  animation: last-light 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes last-light {
+  to {
+    filter: brightness(0.62);
+  }
+}
+
+/* Stations that only go together, and those of them that are taken care of */
+.afield .chip.is-linked .chip__lamp {
+  outline: 2px dashed #ffc861;
+  outline-offset: 1px;
+}
+
+.afield .chip.is-done .chip__lamp {
+  outline: 2px solid var(--good);
+}
+
+/* They hang on the same fuse as everything else */
+.team[data-stage='night'] .afield.is-unlit .queue {
+  opacity: 0.35;
+}
+
+/* --- The words --- */
+
+.afield .panel {
+  position: absolute;
+  top: var(--text-y);
+  left: var(--text-x);
+  width: var(--text-w);
+  height: var(--text-h);
+  border: 2px solid var(--station);
+  border-radius: 15px;
+  box-shadow: 0 0 0 2px var(--edge), 0 10px 22px rgb(0 0 0 / 0.45);
+  pointer-events: auto;
+}
+
+.afield .device__glass {
+  border-radius: 13px;
+}
+
+.afield .alarm {
+  padding: 11px 11px 6px;
+}
+
+.afield .alarm__time {
+  font-size: 16px;
+}
+
+.afield .device__stamp {
+  --size: 20px;
+}
+
+/* --- The answers --- */
+
+.afield .actions {
+  position: absolute;
+  top: var(--pad-y);
+  left: var(--pad-x);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: var(--pad-w);
+  height: var(--pad-h);
+  grid-auto-rows: minmax(0, 1fr);
+  padding: 0;
+  pointer-events: auto;
+}
+
+.afield .action {
+  height: auto;
+  padding: 2px 3px 4px;
+}
+
+.afield .action__label {
+  font-size: 13px;
+}
+
+/* A key explains itself until it has been right twice */
+.afield .action.is-known .action__hint {
+  display: none;
+}
+
+.afield .action:not(.is-known) .action__hint {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.12;
+}
+
+/* In the row under the room it is wide and low: what it is for stands beside the picture, and the key stays as large as it is */
+@media (min-width: 700px) and (min-height: 501px) and (orientation: landscape) {
+  .afield .action:not(.is-known) {
+    grid-template-columns: 24px 1fr;
+    place-content: center stretch;
+    justify-items: start;
+    column-gap: 7px;
+    padding: 1px 4px 3px 5px;
+    text-align: left;
+  }
+  .afield .action:not(.is-known) .icon {
+    grid-row: 1 / 3;
+    align-self: end;
+    width: 21px;
+    height: 21px;
+  }
+  .afield .action:not(.is-known) .action__hint {
+    text-align: left;
+  }
+}
+
+/* Nobody can press what cannot be right yet, nor what has been pressed */
+.afield:is(.is-lacking, .is-tied) .actions {
+  visibility: hidden;
+}
+
+.bubble-part {
+  position: absolute;
+  top: calc(var(--pad-y) - 4px);
+  left: calc(var(--pad-x) + var(--pad-w) / 2 - 38px);
+  box-sizing: border-box;
+  width: 76px;
+  height: calc(var(--pad-h) + 8px);
+  object-fit: contain;
+  border: 2px dashed #ffd98a;
+  border-radius: 16px;
+  background: rgb(13 20 40 / 0.86);
+  pointer-events: none;
+}
+
+.afield:not(.is-lacking.is-open) .bubble-part {
+  display: none;
+}
+
+/* --- The cable: from the station to its words, and from there down the wall to the answers --- */
+
+.bubble-line {
+  display: none;
+}
+
+.bubble-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.bubble-wires__edge {
+  stroke: var(--edge);
+  stroke-width: 8px;
+}
+
+.bubble-wires__core {
+  stroke: var(--station);
+  stroke-width: 4px;
+}
+
+/* The frame around the answers is thinner than the cable that comes to it: what counts are the four in it */
+.bubble-wires__edge.is-row {
+  stroke-width: 6px;
+}
+
+.bubble-wires__core.is-row {
+  stroke-width: 2.5px;
+}
+
+.afield:is(.is-lacking, .is-tied) .bubble-wires .is-cable {
+  visibility: hidden;
+}
+
+.afield .action {
+  border-color: var(--station);
+}
+
+/* It has just closed: whatever was on its way to it meets nothing */
+.bubble-guard {
+  position: absolute;
+  top: var(--pad-y);
+  left: var(--pad-x);
+  width: var(--pad-w);
+  height: var(--pad-h);
+  pointer-events: auto;
+}
+
+.bubble-guard[hidden] {
+  display: none;
+}
+
+/* --- It opens out of the station, and folds back into it --- */
+
+.afield :is(.panel, .actions, .bubble-line, .bubble-wires, .bubble-part) {
+  transition: visibility 0s;
+}
+
+.afield:not(.is-showing, .is-speaking, .is-folding) .panel,
+.afield:not(.is-showing) .actions,
+.afield:not(.is-showing, .is-speaking) .bubble-line,
+.afield:not(.is-showing) .bubble-wires {
+  visibility: hidden;
+}
+
+.afield .panel {
+  --from: 26px;
+  transform-origin: 100% 60%;
+}
+
+.afield[data-side='east'] .panel {
+  --from: -26px;
+  transform-origin: 0 60%;
+}
+
+.afield.is-showing .panel {
+  animation: opens 0.24s cubic-bezier(0.2, 1.25, 0.45, 1) backwards, first-light 0.7s ease-out;
+}
+
+.afield.is-showing .actions {
+  animation: rises 0.2s 0.05s cubic-bezier(0.2, 1.25, 0.45, 1) backwards;
+}
+
+.afield.is-folding .panel {
+  animation: folds 0.16s ease-in forwards;
+}
+
+@keyframes opens {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from)) scale(0.82);
+  }
+}
+
+/* Up out of the ground, and not from a side: their place is where it always is */
+@keyframes rises {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* The brightest place there is, but only until one has looked: then the station has it back */
+@keyframes first-light {
+  from {
+    filter: brightness(1.55);
+  }
+  60% {
+    filter: brightness(1.2);
+  }
+}
+
+@keyframes folds {
+  to {
+    opacity: 0;
+    transform: translateX(var(--from)) scale(0.84);
+  }
+}
+
+/* What was missing has just clicked in: now it wants an answer. Once, and all four together: which one is the player's to say */
+.afield .action.is-ready {
+  animation: answer-now 0.95s ease-in-out;
+}
+
+/* Pressed, and nothing can come of it yet: all shake their heads */
+.afield :is(.action, .bubble-part).is-refused {
+  animation: answer-no 0.5s ease-in-out;
+}
+
+@keyframes answer-now {
+  25%,
+  60% {
+    transform: translateY(-5px);
+    filter: brightness(1.65);
+    box-shadow: 0 9px 0 var(--edge), 0 0 22px 4px rgb(255 214 130 / 0.75);
+  }
+  43% {
+    transform: none;
+    filter: brightness(1.15);
+  }
+}
+
+@keyframes answer-no {
+  15%,
+  55% {
+    transform: translateX(-6px);
+  }
+  35%,
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+/* --- A phone: one sheet from below, where the thumb is, and it points at the station --- */
+
+@media (orientation: portrait), (max-width: 699px) {
+  /* The clocks in the room say the same, and all of it is in sight */
+  .device.afield .queue,
+  .device.afield.is-open .queue {
+    display: none;
+  }
+  .afield .panel,
+  .afield .actions,
+  .afield .bubble-part {
+    --from: 0px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-width: 560px;
+    margin-inline: auto;
+  }
+  .afield .panel {
+    top: auto;
+    bottom: calc(var(--foot) + var(--answers) + 6px);
+    height: 114px;
+    transform-origin: 50% 100%;
+  }
+  /* Nothing to press while one holds a part: the words have all of the sheet */
+  .afield.is-tied .panel {
+    right: 8px;
+    bottom: var(--foot);
+    left: 8px;
+    width: auto;
+    height: calc(var(--answers) + 120px);
+  }
+  .afield {
+    --foot: max(8px, env(safe-area-inset-bottom));
+    --answers: 60px;
+  }
+  .afield.is-explained {
+    --answers: 84px;
+  }
+  .afield .actions {
+    top: auto;
+    bottom: var(--foot);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    height: var(--answers);
+    padding-bottom: 4px;
+    transform-origin: 50% 100%;
+  }
+  .afield .action {
+    padding-inline: 1px;
+  }
+  .afield .action__label {
+    font-size: 11.5px;
+    letter-spacing: -0.01em;
+  }
+  .afield .action:not(.is-known) .action__hint {
+    font-size: 9.5px;
+  }
+  .afield .bubble-part {
+    top: auto;
+    bottom: var(--foot);
+    width: 72px;
+    height: 60px;
+  }
+  .bubble-wires {
+    display: none;
+  }
+  .bubble-guard {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: calc(var(--foot) + var(--answers) + 122px);
+  }
+  .bubble-line {
+    position: absolute;
+    display: block;
+    top: auto;
+    bottom: calc(var(--foot) + var(--answers) + 120px);
+    left: calc(var(--notch) - 10px);
+    width: 0;
+    height: 0;
+    margin: 0;
+    border: 10px solid transparent;
+    border-top: 0;
+    border-bottom-color: var(--station);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+  }
+  /* What was there makes room for it */
+  .team.is-answering > :is(.signals, .hand-keys, .task),
+  .team.is-answering :is(.pranks, .log) {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 699px) and (max-height: 619px) {
+  .afield {
+    --answers: 54px;
+  }
+  .afield.is-explained {
+    --answers: 78px;
+  }
+  .afield .panel {
+    height: 104px;
+  }
+  .afield.is-tied .panel {
+    height: calc(var(--answers) + 110px);
+  }
+  .afield .bubble-part {
+    height: 52px;
+  }
+  .bubble-line {
+    bottom: calc(var(--foot) + var(--answers) + 110px);
+  }
+}
+
+/* A phone on its side has little height, and enough width */
+@media (max-height: 500px) and (orientation: landscape) {
+  .device.afield {
+    --lamp: 24px;
+    --alarm: 13.5px;
+    --say: 12.5px;
+  }
+  .afield .queue {
+    bottom: 6px;
+    min-height: 40px;
+  }
+  .afield .action__hint,
+  .afield .action:not(.is-known) .action__hint {
+    display: none;
+  }
+  .afield .action .icon {
+    width: 17px;
+    height: 17px;
+  }
+  .afield .action__label {
+    font-size: 12px;
+  }
+  .afield .alarm {
+    padding: 8px 9px 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .afield.is-showing :is(.panel, .actions),
+  .afield.is-folding .panel,
+  .afield .queue.is-near-the-end::before {
+    animation: none;
+  }
+  .afield .action.is-ready {
+    outline: 3px solid #ffd682;
+    animation: none;
+  }
+  .afield :is(.action, .bubble-part).is-refused {
+    outline: 3px dashed #ff8a7a;
+    animation: none;
+  }
+}

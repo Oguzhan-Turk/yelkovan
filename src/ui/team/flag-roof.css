@@ -1,0 +1,170 @@
+/* The roof while the darts fly: the picture fills the window, and next to nothing lies over it. */
+.flag-roof {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #171a3a;
+  touch-action: manipulation;
+}
+
+.flag-roof__picture,
+.flag-roof__targets {
+  position: absolute;
+  inset: 0;
+}
+
+/* Everybody there is a button; what it looks like is in the picture */
+.flag-roof__one {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.flag-roof__one:disabled {
+  cursor: default;
+}
+
+.flag-roof__one:focus-visible {
+  border-radius: 18px;
+  outline: 3px solid #ffd98a;
+}
+
+.flag-roof__ask {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  max-width: calc(100% - 190px);
+  margin: 0;
+  padding: 8px 16px;
+  border: 2px solid #7a4f08;
+  border-radius: 12px;
+  background: #ffd98a;
+  box-shadow: 0 4px 0 #7a4f08;
+  color: #2a1c03;
+  font: 800 1.15rem/1.25 var(--display);
+  outline: none;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.flag-roof[data-stage='done'] .flag-roof__ask {
+  opacity: 0;
+}
+
+.flag-roof__leave {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+}
+
+.flag-roof__card {
+  position: absolute;
+  bottom: 49%;
+  left: 50%;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: min(440px, calc(100% - 32px));
+  padding: 14px 24px 16px;
+  text-align: center;
+  transform: translateX(-50%);
+  animation: flag-card 0.5s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.flag-roof__card[hidden] {
+  display: none;
+}
+
+.flag-roof__card small {
+  color: var(--plate-soft);
+  font-weight: 700;
+}
+
+.flag-roof__name {
+  font: 800 1.9rem/1.15 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.flag-roof__card em {
+  color: #ffd98a;
+  font: 800 1.1rem/1.3 var(--display);
+}
+
+.flag-roof__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The doors of the lift, on the way out onto the roof */
+.flag-roof.comes-up::before,
+.flag-roof.comes-up::after {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background: linear-gradient(90deg, #56628f, #7f8cbb 45%, #4a5580);
+  content: '';
+  pointer-events: none;
+  animation: flag-doors 0.95s 0.25s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+
+.flag-roof.comes-up::before {
+  left: 0;
+  box-shadow: inset -5px 0 0 #2b3358;
+}
+
+.flag-roof.comes-up::after {
+  right: 0;
+  box-shadow: inset 5px 0 0 #2b3358;
+  --away: 101%;
+}
+
+@keyframes flag-doors {
+  to {
+    transform: translateX(var(--away, -101%));
+    visibility: hidden;
+  }
+}
+
+@keyframes flag-card {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 40px);
+  }
+}
+
+/* On a phone it stands before the foot of the tower, over everybody's heads. In a wide picture, where the question was, beside the tower */
+@media (min-width: 760px) {
+  .flag-roof__card {
+    top: 18px;
+    bottom: auto;
+    left: 18px;
+    text-align: left;
+    transform: none;
+    animation-name: flag-card-side;
+  }
+}
+
+@keyframes flag-card-side {
+  from {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+}
+
+@media (max-height: 460px) {
+  .flag-roof__card {
+    padding: 8px 18px 10px;
+  }
+
+  .flag-roof__name {
+    font-size: 1.4rem;
+  }
+}

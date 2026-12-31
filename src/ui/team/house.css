@@ -1,0 +1,545 @@
+/*
+ * The windows of the lasting building (house-windows.ts): the season's table, the guest book, a
+ * photo from the wall, and the owner's.
+ */
+.sheet.window--season {
+  width: min(880px, calc(100vw - 24px));
+}
+
+.sheet.window--photo {
+  width: min(1040px, calc(100vw - 24px), 150dvh);
+}
+
+.wall-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+}
+
+/* Wider than a phone: the table moves under the names, which stay. */
+.standings {
+  overflow: auto;
+  max-height: min(56dvh, 620px);
+  overscroll-behavior: contain;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: #0f1626;
+}
+
+.standings:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.standings table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 15px;
+}
+
+.standings :is(th, td) {
+  padding: 8px 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.standings :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #17203a;
+  text-align: left;
+  font: 800 15px/1.25 var(--display);
+}
+
+.standings thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  background: #223054;
+}
+
+.standings thead th:first-child {
+  z-index: 2;
+  background: #223054;
+}
+
+.standings tbody tr:nth-child(even) td {
+  background: rgb(255 255 255 / 0.035);
+}
+
+.standings tbody td:nth-child(2) {
+  color: #ffcf6b;
+  font-weight: 800;
+}
+
+.standings .is-me :is(th, td) {
+  box-shadow: inset 0 -2px 0 var(--amber), inset 0 2px 0 var(--amber);
+}
+
+.standings__sort {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: #dbe3f2;
+  font: 800 13px/1.2 var(--display);
+  text-align: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.standings__sort:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -4px;
+}
+
+.standings [aria-sort] .standings__sort {
+  color: #ffcf6b;
+}
+
+.standings [aria-sort] .standings__sort::after {
+  content: ' ▼';
+  font-size: 10px;
+}
+
+.standings [aria-sort='ascending'] .standings__sort::after {
+  content: ' ▲';
+}
+
+.standings__foot {
+  display: grid;
+  gap: 8px;
+}
+
+.standings__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.standings__text {
+  width: 100%;
+  padding: 8px;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+  background: #fbf4e0;
+  color: #2b2014;
+  font-size: 13px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.seasons summary {
+  min-height: 44px;
+  padding: 10px 2px;
+  font: 800 1.05rem/1.3 var(--display);
+  cursor: pointer;
+}
+
+.seasons summary:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.seasons section {
+  display: grid;
+  gap: 8px;
+  padding: 6px 0 12px;
+}
+
+.guest-book {
+  display: grid;
+  gap: 0;
+  max-height: min(60dvh, 560px);
+  overflow-y: auto;
+  padding: 6px 16px 10px 34px;
+  border-left: 5px solid #8a5a3c;
+  border-radius: 8px;
+  background: linear-gradient(90deg, transparent 22px, #d99a8a 22px 24px, transparent 24px), #fdf6e0;
+  color: #2b2014;
+  list-style: none;
+}
+
+.guest-book li {
+  padding: 9px 0 7px;
+  border-bottom: 1px solid #c9b48a;
+  font: 700 1rem/1.3 var(--display);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The season's wall: the table of the word game beside the titles, which hang as sheets of paper on a board of the
+ * building's own cork (docs/kelime-oyunu.md §11).
+ */
+.sheet.window--season:has(.wall) {
+  width: min(1140px, calc(100vw - 24px));
+}
+
+.wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.wall__left {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wall-table {
+  max-height: min(100dvh - 264px, 620px);
+}
+
+.wall-table table {
+  font-size: 14px;
+}
+
+.wall-table :is(th, td) {
+  padding: 4px 6px;
+}
+
+.wall-table thead th {
+  padding: 8px 6px;
+  color: #dbe3f2;
+  font: 800 12px/1.2 var(--display);
+  white-space: normal;
+}
+
+.wall-table :is(th, td):first-child {
+  max-width: 9em;
+  overflow: hidden;
+  padding-left: 10px;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+
+/* Who is in form, first: the number large, and the ten it is counted from beside it */
+.wall-table .wall-form strong {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 6px;
+  color: #ffcf6b;
+  font: 800 19px/1 var(--display);
+  text-align: right;
+  vertical-align: -3px;
+}
+
+.wall-table .is-pale :is(th, td) {
+  opacity: 0.45;
+}
+
+.wall-run {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  font-weight: 800;
+}
+
+.wall-run i {
+  width: 11px;
+  height: 13px;
+}
+
+.wall-run .flame {
+  border-radius: 50% 0 50% 50%;
+  background: radial-gradient(circle at 45% 70%, #ffe07a 0 30%, #ff9a3c 45%, #e2553f 100%);
+  rotate: -45deg;
+  width: 11px;
+  height: 11px;
+}
+
+.wall-run .cloud {
+  height: 8px;
+  border-radius: 6px;
+  background: #8d9cc0;
+  box-shadow: 2px -4px 0 -1px #8d9cc0, -3px -2px 0 -2px #8d9cc0;
+  margin-left: 4px;
+  margin-top: 3px;
+}
+
+.wall-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.wall-dots i {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #cfd8ee;
+  border-radius: 50%;
+}
+
+.wall-dots .is-won {
+  border-color: #ffcf6b;
+  background: #ffcf6b;
+}
+
+.wall-dots .is-none {
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+.wall__scoring {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: min(100dvh - 142px, 720px);
+  padding: 8px 6px 10px;
+  overflow: hidden;
+  border: 5px solid #8a5a3c;
+  border-radius: 10px;
+  background: radial-gradient(rgb(0 0 0 / 0.09) 1px, transparent 1.5px) 0 0 / 9px 9px, #b07f56;
+  box-shadow: inset 0 3px 10px rgb(0 0 0 / 0.35);
+}
+
+.board--two {
+  padding-bottom: 40px;
+}
+
+.board__pin {
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 48px auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff9d8c, #c9563f 60%, #8b3325);
+  box-shadow: 0 4px 3px rgb(0 0 0 / 0.35);
+}
+
+.pins {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 8px;
+  min-height: 0;
+  padding: 6px 6px 4px;
+  overflow: auto;
+  list-style: none;
+}
+
+/* The sheet behind holds sixteen: narrower papers, so that they all hang in sight */
+.pins--many {
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 8px 6px;
+}
+
+.pinned {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: 12px 7px 7px;
+  background: #fbf4e0;
+  color: #2b2014;
+  box-shadow: 0 3px 4px rgb(0 0 0 / 0.35);
+  text-align: center;
+  rotate: -0.7deg;
+}
+
+.pinned:nth-child(3n + 2) {
+  rotate: 0.6deg;
+}
+
+.pinned:nth-child(3n) {
+  background: #fff1c4;
+  rotate: -0.2deg;
+}
+
+.pinned__title {
+  font: 800 13.5px/1.12 var(--display);
+  text-wrap: balance;
+}
+
+.pinned__who {
+  color: #8a3c2c;
+  font: 800 12.5px/1.15 var(--display);
+}
+
+.pinned__line {
+  font: 600 11px/1.22 var(--display);
+  text-wrap: balance;
+}
+
+.pinned__pin {
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e3e8f4, #8d9cc0 60%, #55618a);
+  box-shadow: 0 2px 2px rgb(0 0 0 / 0.35);
+}
+
+.pinned.is-mine .pinned__pin {
+  background: radial-gradient(circle at 35% 35%, #ffe9a8, #f5b83d 60%, #b07c14);
+}
+
+.pinned.is-mine {
+  outline: 2px solid var(--amber);
+}
+
+.pinned__pin.is-new {
+  animation: pin-glint 1.4s ease-out 0.3s 1;
+}
+
+@keyframes pin-glint {
+  30% {
+    box-shadow: 0 0 0 7px rgb(255 236 170 / 0.55), 0 0 18px 9px rgb(255 236 170 / 0.6);
+    scale: 1.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pinned__pin.is-new {
+    animation: none;
+  }
+}
+
+.pins__corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 44px;
+  min-height: 34px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 16px 0 3px;
+  background: #e8dcb8;
+  box-shadow: -2px -2px 6px rgb(0 0 0 / 0.3);
+  color: #2b2014;
+  font: 800 15px/1 var(--display);
+  cursor: pointer;
+}
+
+.pins__corner:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -4px;
+}
+
+@media (max-width: 800px) {
+  .wall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pins,
+  .pins--many {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The guest book asks whoever the building does not know which line is theirs */
+.guest-book--asking {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  column-gap: 14px;
+}
+
+.guest-name {
+  min-height: 44px;
+  padding: 9px 4px 7px;
+  border: 0;
+  border-bottom: 1px solid #c9b48a;
+  background: none;
+  color: inherit;
+  font: 700 1rem/1.3 var(--display);
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guest-name:not([aria-disabled]):hover {
+  background: rgb(245 184 61 / 0.18);
+}
+
+.guest-name[aria-pressed='true'] {
+  background: rgb(245 184 61 / 0.42);
+  box-shadow: inset 0 -3px 0 #b07c14;
+}
+
+.guest-name:focus-visible {
+  outline: 3px solid #8a5a3c;
+  outline-offset: -3px;
+}
+
+/* Whoever is in the building is not to be picked: pale, with their lamp on */
+.guest-name[aria-disabled] {
+  background: none;
+  color: rgb(43 32 20 / 0.45);
+  cursor: default;
+}
+
+.guest-name__lamp {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: #f5b83d;
+  box-shadow: 0 0 6px 2px rgb(245 184 61 / 0.7);
+  vertical-align: 1px;
+}
+
+.guest-name__lamp.is-flare {
+  animation: guest-flare 600ms ease-out;
+}
+
+@keyframes guest-flare {
+  25% {
+    scale: 2.4;
+    box-shadow: 0 0 14px 7px rgb(245 184 61 / 0.85);
+  }
+}
+
+.guest-say.is-refused {
+  animation: guest-shake 420ms ease-in-out;
+}
+
+@keyframes guest-shake {
+  20%,
+  60% {
+    translate: -7px 0;
+  }
+
+  40%,
+  80% {
+    translate: 7px 0;
+  }
+}
+
+.guest-book li.is-me {
+  background: rgb(245 184 61 / 0.28);
+}
+
+/* A closed season: its first three, and the titles it ended with */
+.past-top,
+.past-titles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.past-titles li {
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: #fbf4e0;
+  color: #2b2014;
+  font-size: 12px;
+}

@@ -1,0 +1,404 @@
+/*
+ * The player's flat (flat.ts). The picture is a few canvases; over it lie the big screen's words
+ * and buttons and, on the pieces that can be pressed, buttons with nothing to see on them.
+ */
+
+.flat {
+  --side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overflow: clip;
+  isolation: isolate;
+  background: #141a2c;
+  outline: none;
+  touch-action: manipulation;
+}
+
+.flat canvas {
+  position: absolute;
+  pointer-events: none;
+}
+
+.flat__room,
+.flat__lamp,
+.flat__live {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.flat__lamp {
+  mix-blend-mode: screen;
+}
+
+.flat__hit {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.flat__hit:focus-visible {
+  outline: 3px solid #fff3d9;
+  outline-offset: 2px;
+}
+
+/* No box is ever drawn round anything: the thing itself answers, on a layer of its own shape */
+.flat__glow {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+
+.flat__glow.is-on {
+  opacity: 0.17;
+}
+
+.flat__badges > * {
+  transition: filter 0.14s ease-out;
+}
+
+.flat__badges:focus-visible > * {
+  filter: brightness(1.45);
+}
+
+@media (hover: hover) {
+  .flat__badges:hover > * {
+    filter: brightness(1.45);
+  }
+}
+
+/* --- The big screen ----------------------------------------------------------- */
+
+.flat__screen {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 26px 22px;
+}
+
+.flat--tall .flat__screen {
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.flat__screen[hidden],
+.flat__power[hidden] {
+  display: none;
+}
+
+/* The set is off. The light around its switch burns; where something waits to be gone on with, it blinks */
+.flat__power {
+  border-radius: 4px;
+  transition: background 0.14s ease-out;
+}
+
+.flat__power:focus-visible {
+  background: rgb(255 230 187 / 0.09);
+}
+
+@media (hover: hover) {
+  .flat__power:hover {
+    background: rgb(255 230 187 / 0.09);
+  }
+}
+
+.flat__standby {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  color: #e88a7c;
+  place-items: center;
+  border: 2px solid rgb(232 138 124 / 0.4);
+  border-radius: 50%;
+}
+
+.flat__standby svg {
+  width: 22px;
+  height: 22px;
+}
+
+.flat__power.is-waiting .flat__standby {
+  color: #ffcf6b;
+  border-color: rgb(255 207 107 / 0.55);
+  box-shadow: 0 0 20px 3px rgb(255 207 107 / 0.32);
+  animation: flat-waits 2.6s ease-in-out infinite;
+}
+
+@keyframes flat-waits {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.flat__name {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 3px 14px rgb(0 0 0 / 0.6);
+}
+
+.flat__line {
+  margin: 0;
+  max-width: 100%;
+  font: 600 15px/1.35 var(--display);
+  color: #e4ebf8;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.8);
+}
+
+.flat__menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 100%;
+}
+
+/* Somebody has pressed the picture: it is the button that begins */
+.flat__menu.is-wanted {
+  animation: flat-here 0.3s ease-in-out 2;
+}
+
+@keyframes flat-here {
+  50% {
+    filter: brightness(1.3);
+    transform: scale(1.06);
+  }
+}
+
+.flat--tall .flat__menu {
+  width: 100%;
+}
+
+.flat--tall .flat__menu > .gbtn {
+  flex: 1 1 130px;
+  text-wrap: balance;
+}
+
+.flat__menu > a.gbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.flat__rules {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(8 12 28 / 0.55);
+  color: #e4ebf8;
+  cursor: pointer;
+}
+
+.flat__rules:hover {
+  color: #fff;
+  background: rgb(8 12 28 / 0.8);
+}
+
+.flat__rules:focus-visible {
+  outline: 3px solid #fff3d9;
+  outline-offset: 2px;
+}
+
+.flat__rules .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.flat--tall .flat__rules {
+  top: 6px;
+  right: 6px;
+}
+
+/* The board is as large as its eight hooks */
+.flat__badges {
+  display: grid;
+  grid-template-columns: repeat(4, 21.7%);
+  grid-auto-rows: 41.3%;
+  place-content: center;
+  place-items: center;
+}
+
+/* Nobody has played yet: the room waits in the dark, and the screen does not */
+.flat.is-newcomer :is(.flat__room, .flat__lamp, .flat__live) {
+  filter: brightness(0.42) saturate(0.7);
+}
+
+/* The switch fades the warm light, not the room */
+.flat__lamp {
+  transition: opacity 0.35s ease-in-out;
+}
+
+.flat.is-lamp-off .flat__lamp {
+  opacity: 0;
+}
+
+/* What the duck thinks: a speech bubble with its tail towards the bird. As dark as the room at this hour, with the lamp in its letters */
+.flat__bubble {
+  position: absolute;
+  z-index: 2;
+  max-width: min(150px, 40vw);
+  margin: 0;
+  padding: 8px 14px 9px;
+  border: 3px solid #5b5478;
+  border-radius: 14px;
+  background: #1c2039;
+  box-shadow: 0 6px 16px rgb(4 6 16 / 0.35);
+  color: #ffdca6;
+  font: 800 15px/1.2 var(--display);
+  text-align: center;
+  translate: 0 -100%;
+  transform-origin: var(--tail) 100%;
+  animation: flat-said 0.16s ease-out both;
+  pointer-events: none;
+}
+
+.flat__bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: var(--tail);
+  border: 9px solid transparent;
+  border-top-color: #5b5478;
+}
+
+.flat__bubble.is-going {
+  animation: flat-hushed 0.24s ease-in both;
+}
+
+.flat__bubble[hidden] {
+  display: none;
+}
+
+@keyframes flat-said {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.9);
+  }
+}
+
+@keyframes flat-hushed {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+
+@keyframes flat-seen {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes flat-unseen {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Another game on the screen */
+.flat__tv.is-changing {
+  animation: flat-channel 0.3s ease-out;
+}
+
+.flat__tv.is-coming-on {
+  animation: flat-on 0.42s cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+
+@keyframes flat-on {
+  from {
+    transform: scale(0.7, 0.008);
+    filter: brightness(5);
+  }
+  45% {
+    transform: scale(1, 0.02);
+    filter: brightness(4);
+  }
+}
+
+@keyframes flat-channel {
+  from {
+    opacity: 0.1;
+    filter: brightness(1.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flat__bubble {
+    animation-name: flat-seen;
+  }
+
+  .flat__bubble.is-going {
+    animation-name: flat-unseen;
+  }
+
+  .flat__tv.is-changing,
+  .flat__tv.is-coming-on,
+  .flat__power.is-waiting .flat__standby {
+    animation: none;
+  }
+
+  .flat__lamp {
+    transition: none;
+  }
+}
+
+/* The town puts the corner at the foot of a phone; here the sofa is there */
+.flat .dock {
+  top: calc(env(safe-area-inset-top) + 14px);
+  right: var(--side);
+  bottom: auto;
+  left: auto;
+}
+
+.flat .home__notice {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  translate: -50% 0;
+}
+
+/* The smallest phones, for the island with a note, a run and the story all at once */
+@media (max-width: 359px) {
+  .flat__line {
+    font-size: 13.5px;
+  }
+
+  .flat__menu {
+    gap: 8px;
+  }
+
+  .flat__menu > .gbtn {
+    padding-inline: 0.5em;
+    font-size: 15px;
+  }
+}

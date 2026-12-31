@@ -1,7 +1,10 @@
-node_modules/
+# No trailing slash: a symlink named node_modules must be ignored as well
+node_modules
 dist/
 .DS_Store
 *.log
 .claude/settings.local.json
 .vite/
 coverage/
+.claude/worktrees/
+.wrangler/

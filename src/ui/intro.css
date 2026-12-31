@@ -1,0 +1,101 @@
+/* The opening: one dark house, one switch (docs/game-design-faz-7.md §4). */
+
+.panorama {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  background: #060917;
+}
+
+.opening {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  padding: calc(env(safe-area-inset-top) + 3vh) max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6vh)
+    max(16px, env(safe-area-inset-left));
+  background: #060917;
+  text-align: center;
+  cursor: pointer;
+}
+
+.opening__name {
+  position: relative;
+}
+
+/* The words never lie bare on the picture */
+.opening__name::before {
+  content: '';
+  position: absolute;
+  inset: -20% -22%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(4 6 16 / 0.86), rgb(4 6 16 / 0.6) 55%, transparent);
+}
+
+.opening .wordmark {
+  font-family: var(--display);
+  font-size: clamp(44px, min(13vw, 14vh), 96px);
+  color: #fff;
+  transition: color 500ms;
+}
+
+.opening .wordmark.is-dark {
+  color: #67759a;
+}
+
+.opening .wordmark .is-lit,
+.opening .wordmark .is-lit::after {
+  transition: opacity 260ms;
+}
+
+.wordmark.is-dark .wordmark__clock .is-lit {
+  background: #2f3c5a;
+  box-shadow: inset 0 0 0 0.012em #46557a;
+}
+
+.wordmark.is-dark .wordmark__clock .is-lit::after {
+  opacity: 0;
+  animation: none;
+}
+
+.opening__view {
+  align-self: end;
+  width: min(100%, 640px);
+  height: 88%;
+}
+
+.gbtn.opening__switch {
+  --face: #2b3a69;
+  --label: #ffdf9a;
+  margin-top: clamp(12px, 4vh, 40px);
+  min-width: 220px;
+}
+
+.is-lit .opening__switch {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .opening__switch {
+    animation: inviting 3.6s ease-in-out infinite;
+  }
+}
+
+@keyframes inviting {
+  50% {
+    filter: brightness(1.14);
+    transform: scale(1.035);
+  }
+}
+
+@media (max-height: 420px) {
+  .opening {
+    padding-block: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-bottom) + 14px);
+  }
+}

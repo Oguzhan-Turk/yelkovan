@@ -1,0 +1,850 @@
+/*
+ * The story of the lighthouse between its nights (docs/game-design-faz-8.md, 3). The voice is
+ * paper and serif; what the papers lie on is the board of the play screen (device.css): old
+ * wood, brass, and the keys along the lower edge. Buttons, plate and ticket come from the kit.
+ */
+.tale {
+  --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', serif;
+  --ink: #2b2319;
+  --brown-ink: #6b4a22;
+  /* The player's own pen */
+  --pen: #1d3a63;
+  position: relative;
+  display: grid;
+  align-items: center;
+  isolation: isolate;
+}
+
+/* Headings and sheets take the focus so that a screen reader starts there; it is nothing to press */
+.tale :is([tabindex='-1'], .paper__input) {
+  outline: none;
+}
+
+.tale__sea {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #070c18;
+}
+
+.tale__sea::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(110% 90% at 50% 45%, rgb(6 10 24 / 0.12), rgb(6 10 24 / 0.5));
+}
+
+/* Where words stand on the sea itself: no board, no book */
+:is(.tale--out, .tale:not(:has(.tale__board, .book__cover))) .tale__sea::after {
+  background: radial-gradient(120% 80% at 50% 45%, rgb(6 10 24 / 0.5), rgb(6 10 24 / 0.78));
+}
+
+.tale__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 72% 100%;
+}
+
+.tale__body {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 600px);
+  margin: 0 auto;
+  padding-block: 12px;
+}
+
+/* --- The board --------------------------------------------------------------- */
+
+.tale .tale__board {
+  --screw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='5.4' fill='%23b98a3a' stroke='%233a260c'/%3E%3Ccircle cx='5' cy='4.6' r='3' fill='%23f2d588' opacity='.75'/%3E%3Cpath d='m3.2 7.8 5.6-3.6' stroke='%233a260c' stroke-width='1.5'/%3E%3C/svg%3E");
+  position: relative;
+  display: grid;
+  gap: 18px;
+  width: min(100%, 580px);
+  margin-inline: auto;
+  padding: 26px 24px 22px;
+  border-radius: 12px;
+  background:
+    var(--screw) 6px 6px / 12px 12px no-repeat,
+    var(--screw) calc(100% - 6px) 6px / 12px 12px no-repeat,
+    var(--screw) 6px calc(100% - 6px) / 12px 12px no-repeat,
+    var(--screw) calc(100% - 6px) calc(100% - 6px) / 12px 12px no-repeat,
+    linear-gradient(90deg, transparent calc(33.3% - 1.5px), rgb(26 13 5 / 0.7) calc(33.3% - 1.5px) calc(33.3% + 1px), rgb(255 226 180 / 0.12) calc(33.3% + 1px) calc(33.3% + 2px), transparent calc(33.3% + 2px) calc(66.6% - 1.5px), rgb(26 13 5 / 0.7) calc(66.6% - 1.5px) calc(66.6% + 1px), rgb(255 226 180 / 0.12) calc(66.6% + 1px) calc(66.6% + 2px), transparent calc(66.6% + 2px)),
+    repeating-linear-gradient(91deg, rgb(30 14 4 / 0.2) 0 1px, transparent 1px 5px, rgb(255 220 170 / 0.05) 5px 6px, transparent 6px 11px),
+    linear-gradient(170deg, #6f4e31, #553a24 60%, #452e1b);
+  box-shadow: 0 6px 0 var(--plate-rim), 0 20px 40px rgb(0 0 0 / 0.5), inset 0 2px 0 rgb(255 226 180 / 0.22), inset 0 -4px 8px rgb(0 0 0 / 0.35);
+}
+
+.tale__label {
+  font: italic 16px/1.4 var(--serif);
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: #ffe0a0;
+}
+
+.tale__page {
+  display: grid;
+  gap: 18px;
+}
+
+/* The game speaking, not İlyas */
+.tale__hint {
+  padding: 0 4px;
+  font: 500 16px/1.5 var(--sans);
+  text-align: center;
+  text-wrap: pretty;
+  color: #f8ecd8;
+}
+
+/* --- Paper ------------------------------------------------------------------- */
+
+/* The sheet to be read, on top of those that are still to come */
+.tale__stack {
+  position: relative;
+  display: grid;
+}
+
+.tale__stack::before,
+.tale__stack::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 2px 0 -2px;
+  border-radius: 3px;
+  background: linear-gradient(100deg, #e6d8b8, #d8c69f);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+.tale__stack::before {
+  transform: rotate(1.1deg) translateX(3px);
+}
+
+.tale__stack::after {
+  transform: rotate(-1.3deg) translate(-2px, 1px);
+}
+
+.tale__stack[data-under='0']::before,
+.tale__stack[data-under='0']::after,
+.tale__stack[data-under='1']::after {
+  display: none;
+}
+
+/* Brass, at the top of whatever is held to the board */
+.tale__clip {
+  position: absolute;
+  z-index: 3;
+  top: -9px;
+  left: 50%;
+  width: 78px;
+  height: 17px;
+  margin-left: -39px;
+  border: 1px solid #5b3e14;
+  border-radius: 7px 7px 3px 3px;
+  background: linear-gradient(#ffe9ac, #cf9f49 45%, #94692a);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+/* A sheet that has lain in a drawer by the sea */
+.paper {
+  position: relative;
+  z-index: 1;
+  padding: clamp(24px, 6vw, 38px) clamp(20px, 6vw, 42px);
+  border-radius: 3px;
+  background:
+    radial-gradient(90% 60% at 12% 4%, rgb(255 255 255 / 0.5), transparent 60%),
+    radial-gradient(60% 40% at 96% 100%, rgb(150 104 52 / 0.24), transparent 70%),
+    radial-gradient(30% 22% at 82% 12%, rgb(150 104 52 / 0.1), transparent 70%),
+    repeating-linear-gradient(97deg, rgb(120 84 40 / 0.025) 0 2px, transparent 2px 7px),
+    #f1e6cc;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 6px 14px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.4);
+  color: var(--ink);
+  font: italic clamp(18px, 4.7vw, 21px) / 1.7 var(--serif);
+  overflow-wrap: anywhere;
+  hyphens: manual;
+}
+
+.paper p + p {
+  margin-top: 0.85em;
+}
+
+.paper h2 {
+  margin-bottom: 1em;
+  font: 600 14px/1.45 var(--serif);
+  letter-spacing: 0.05em;
+  color: var(--brown-ink);
+}
+
+.paper--prose p:not(.is-new):not(:only-child) {
+  color: #574938;
+}
+
+.paper__aside {
+  padding-top: 0.9em;
+  border-top: 1px solid rgb(90 62 28 / 0.25);
+  font-style: normal;
+  font-size: 0.9em;
+  color: #4d4334;
+}
+
+.paper__signature {
+  text-align: right;
+  color: #5d4a2f;
+}
+
+.paper--found {
+  rotate: 0.35deg;
+}
+
+.paper--letter {
+  rotate: -0.6deg;
+}
+
+.paper--slip {
+  justify-self: center;
+  width: min(100%, 460px);
+  rotate: -0.8deg;
+  text-align: center;
+}
+
+.paper__line {
+  font-size: 1.2em;
+}
+
+/* İlyas presses hard on his pencil. His notes are nailed to the wood, one by one. */
+.paper--notes {
+  padding: 6px 0 0;
+  background: none;
+  box-shadow: none;
+}
+
+.tale__stack:has(> .paper--notes) .tale__clip {
+  display: none;
+}
+
+.paper--notes ul {
+  display: grid;
+  gap: 13px;
+  list-style: none;
+}
+
+.paper--notes li {
+  position: relative;
+  padding: 17px 16px 12px;
+  border-radius: 2px;
+  background: radial-gradient(70% 90% at 100% 100%, rgb(150 104 52 / 0.2), transparent 70%), #f6ecd2;
+  box-shadow: 0 4px 9px rgb(0 0 0 / 0.38), 0 1px 0 rgb(255 255 255 / 0.5) inset;
+  font: 800 clamp(15px, 4vw, 17px) / 1.4 var(--sans);
+  letter-spacing: 0.02em;
+  color: #26201a;
+}
+
+.paper--notes li::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #ffeebb, #b98a3a 55%, #6b4a1b);
+  box-shadow: 0 2px 2px rgb(0 0 0 / 0.4);
+}
+
+.paper--notes li:nth-child(odd) {
+  margin-right: 10px;
+  transform: rotate(-0.9deg);
+}
+
+.paper--notes li:nth-child(even) {
+  margin-left: 10px;
+  transform: rotate(0.7deg);
+}
+
+/* The logbook: ruled lines, and the player's own hand */
+.paper--own {
+  --rule: 1.7em;
+  --margin: clamp(26px, 7vw, 46px);
+  --top: clamp(24px, 6vw, 38px);
+  padding-left: calc(var(--margin) + 16px);
+  background:
+    linear-gradient(90deg, transparent var(--margin), rgb(190 70 60 / 0.4) 0 calc(var(--margin) + 1px), transparent 0),
+    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), rgb(70 100 140 / 0.26) 0 var(--rule)) 0 var(--top),
+    radial-gradient(60% 50% at 100% 100%, rgb(150 104 52 / 0.2), transparent 70%),
+    #f5ecd6;
+}
+
+.paper__own {
+  color: var(--pen);
+}
+
+.writing__rest {
+  visibility: hidden;
+}
+
+/* The page is the field: nothing on it but the lines and the pen */
+.paper--write {
+  display: grid;
+  padding-bottom: 8px;
+}
+
+.paper--write label {
+  color: #4d4334;
+}
+
+.paper__input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--pen);
+  caret-color: var(--pen);
+  font: inherit;
+  resize: none;
+  overflow: hidden;
+}
+
+.paper__input::placeholder {
+  color: rgb(29 58 99 / 0.86);
+  opacity: 1;
+}
+
+.paper--write:focus-within {
+  outline: 3px solid #ffd98a;
+  outline-offset: 2px;
+}
+
+.paper__count {
+  justify-self: end;
+  font-size: 13px;
+  font-style: normal;
+  line-height: calc(1.7em * 1.5);
+  color: #5d4a2f;
+}
+
+/* --- Turning a page ------------------------------------------------------------ */
+
+.paper.is-leaving {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* As long as LEAVING_MS in story.ts */
+  animation: sheet-away 340ms cubic-bezier(0.5, 0, 0.8, 0.5) both;
+}
+
+.paper.is-returning {
+  animation: sheet-away 300ms cubic-bezier(0.5, 0, 0.8, 0.5) reverse both;
+}
+
+@keyframes sheet-away {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-46%, 10px) rotate(-9deg);
+  }
+}
+
+.is-new {
+  animation: ink 0.9s ease-out;
+}
+
+@keyframes ink {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Keys ---------------------------------------------------------------------- */
+
+.tale__nav {
+  display: grid;
+  /* "Devam" stays where the thumb is, whatever stands next to it */
+  grid-template-columns: 84px minmax(0, 1fr) 84px;
+  gap: 12px;
+  padding-bottom: 5px;
+}
+
+.tale__nav .gbtn {
+  min-height: 54px;
+  padding-inline: 0.7em;
+}
+
+.tale__nav:not(.is-end) .gbtn--primary {
+  grid-column: 2;
+}
+
+.tale__nav .tale__back[hidden] + .gbtn--primary {
+  grid-column: 1 / span 2;
+}
+
+.tale__back {
+  grid-column: 1;
+}
+
+.tale__back[hidden] {
+  display: none;
+}
+
+.tale__skip {
+  grid-column: 3;
+}
+
+.tale__nav.is-end {
+  display: flex;
+  justify-content: center;
+}
+
+.tale__nav.is-end .gbtn {
+  min-width: 84px;
+}
+
+.tale__nav.is-end .gbtn--primary {
+  flex: 1;
+}
+
+/* On the open sea there is no board to fill */
+:is(.tale--radio, .tale--closing) .tale__nav .gbtn--primary {
+  flex: 0 1 320px;
+}
+
+.tale__nav.is-end .gbtn--big {
+  min-height: 60px;
+}
+
+/* White would be lost on paper */
+:is(.paper, .book__leaf) .gbtn:focus-visible {
+  outline-color: #3a2412;
+}
+
+/* --- The evening --------------------------------------------------------------- */
+
+.paper--evening {
+  padding-block: 28px 26px;
+  text-align: center;
+  rotate: -0.4deg;
+}
+
+.paper--evening .tale__label {
+  color: var(--brown-ink);
+}
+
+.tale--evening .tale__body {
+  text-align: center;
+}
+
+.tale--evening h1 {
+  font: 400 clamp(36px, 10vw, 54px) / 1.12 var(--serif);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.paper--evening h1 {
+  margin: 2px 0 10px;
+}
+
+.paper--evening .tale__evening {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.tale__weather {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+  list-style: none;
+}
+
+/* The ticket is cut out by a mask, which would cut its shadow off as well */
+.tale__weather li {
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.42));
+}
+
+.tale__weather li:nth-child(odd) {
+  rotate: 0.5deg;
+}
+
+.tale__weather li:nth-child(even) {
+  rotate: -0.5deg;
+}
+
+.ticket--weather {
+  --ink: #2f5a74;
+}
+
+.tale__calm {
+  text-align: center;
+  font: italic 17px/1.5 var(--serif);
+  color: #ffd98a;
+}
+
+.paper .tale__calm {
+  color: #7a3c12;
+}
+
+/* --- The light went out --------------------------------------------------------- */
+
+.tale__out {
+  font: italic 400 clamp(25px, 7vw, 36px) / 1.45 var(--serif);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.tale--out .tale__sea {
+  filter: brightness(0.42) saturate(0.5);
+}
+
+.tale--out .tale__board {
+  width: min(100%, 500px);
+  margin-top: 8px;
+  padding-block: 22px 18px;
+}
+
+.tale__offer {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  padding: 20px 20px 24px;
+  rotate: -0.7deg;
+  font-size: 18px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* --- The moment at the radio ----------------------------------------------------- */
+
+.radio {
+  display: grid;
+  gap: 20px;
+  min-height: 210px;
+  align-content: center;
+  text-align: center;
+}
+
+.radio__line {
+  font: italic clamp(21px, 5.8vw, 28px) / 1.6 var(--serif);
+  text-wrap: balance;
+}
+
+.radio__line--own {
+  color: #ffd98a;
+}
+
+.radio__reply {
+  display: grid;
+  gap: 18px;
+  min-height: 120px;
+}
+
+.radio__after {
+  font: italic 18px/1.65 var(--serif);
+  color: #c3cddd;
+}
+
+.tale__nav .radio__key {
+  gap: 14px;
+  min-width: 250px;
+  min-height: 74px;
+}
+
+.tale__nav .radio__key.is-on {
+  filter: none;
+}
+
+.radio__lamp {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #d3a852;
+  border-radius: 50%;
+  background: #3a2a14;
+}
+
+.radio__key.is-on .radio__lamp {
+  background: #ffcf6b;
+  box-shadow: 0 0 16px 4px rgb(255 200 90 / 0.7);
+}
+
+/* --- The last words --------------------------------------------------------------- */
+
+.closing__line {
+  font: italic clamp(27px, 7.6vw, 40px) / 1.4 var(--serif);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.closing__unlocked {
+  margin-top: 14px;
+  text-align: center;
+  color: #ffd98a;
+}
+
+.closing__line,
+.closing__unlocked {
+  animation: ink 1.6s calc(var(--turn) * 1.3s) ease-out backwards;
+}
+
+/* --- The logbook ------------------------------------------------------------------- */
+
+.book {
+  align-items: start;
+}
+
+.book .tale__body {
+  width: min(100%, 660px);
+}
+
+/* Boards in dark cloth, a spine sewn with waxed thread, corners of brass */
+.book__cover {
+  --corner: linear-gradient(135deg, #ffe9ac, #cf9f49 45%, #94692a);
+  position: relative;
+  padding: 14px 16px 18px 34px;
+  border: 2px solid #0a1b22;
+  border-radius: 8px 16px 16px 8px;
+  background:
+    repeating-linear-gradient(transparent 0 10px, rgb(236 214 164 / 0.55) 10px 22px, transparent 22px 32px) 22px 0 / 2px 100% no-repeat,
+    linear-gradient(90deg, rgb(0 0 0 / 0.42), rgb(255 255 255 / 0.1) 12px, rgb(0 0 0 / 0.35) 27px, transparent 30px),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 4px),
+    linear-gradient(170deg, #22505f, #173844);
+  box-shadow: 0 7px 0 #0a1b22, 0 22px 44px rgb(0 0 0 / 0.55), inset 0 2px 0 rgb(255 255 255 / 0.14);
+}
+
+.book__cover::before,
+.book__cover::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  width: 30px;
+  height: 30px;
+  background: var(--corner);
+}
+
+.book__cover::before {
+  top: -2px;
+  border-top-right-radius: 16px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.book__cover::after {
+  bottom: -2px;
+  border-bottom-right-radius: 16px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.book h1 {
+  padding-bottom: 10px;
+  font: 400 44px/1.2 var(--serif);
+  text-align: center;
+  color: #f3d894;
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.6);
+}
+
+/* The pages, seen from above: the edges of those underneath, and the fold at the spine */
+.book__leaf {
+  display: grid;
+  gap: 22px;
+  min-height: 300px;
+  align-content: start;
+  padding: 26px clamp(14px, 4vw, 30px) 34px clamp(16px, 4vw, 34px);
+  border-radius: 2px 6px 6px 2px;
+  background:
+    linear-gradient(90deg, rgb(74 48 18 / 0.42), rgb(120 84 40 / 0.14) 12px, transparent 34px),
+    radial-gradient(40% 200px at 100% 100%, rgb(150 104 52 / 0.24), transparent 70%),
+    #f5ecd6;
+  box-shadow:
+    1px 1px 0 #cdbb90, 2px 2px 0 #f0e4c6, 3px 3px 0 #c6b388, 4px 4px 0 #eadcb9, 5px 5px 0 #b7a377,
+    7px 8px 10px rgb(0 0 0 / 0.45);
+  color: var(--ink);
+}
+
+.book__chapter {
+  margin-top: 14px;
+  padding-bottom: 8px;
+  border-bottom: 3px double rgb(107 74 34 / 0.45);
+  font: italic 400 28px/1.3 var(--serif);
+  text-align: center;
+  color: var(--brown-ink);
+}
+
+.book__night {
+  display: grid;
+  gap: 16px;
+}
+
+/* The player writes in the book itself; everything else has been put in between */
+.book .paper--own {
+  --top: 0px;
+  --margin: 14px;
+  padding: 0 0 0 calc(var(--margin) + 14px);
+  background:
+    linear-gradient(90deg, transparent var(--margin), rgb(190 70 60 / 0.4) 0 calc(var(--margin) + 1px), transparent 0),
+    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), rgb(70 100 140 / 0.26) 0 var(--rule));
+  box-shadow: none;
+}
+
+.book :is(.paper--found, .paper--letter, .paper--slip) {
+  width: calc(100% - 6px);
+  padding: 26px clamp(16px, 4vw, 30px) 22px;
+  background-color: #eadcb9;
+  font-size: clamp(17px, 4.4vw, 19px);
+  box-shadow: 0 5px 12px rgb(60 36 8 / 0.34), 0 1px 2px rgb(60 36 8 / 0.4);
+}
+
+.book .paper--found {
+  justify-self: end;
+}
+
+.book :is(.paper--found, .paper--letter, .paper--slip)::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 74px;
+  height: 19px;
+  margin-left: -37px;
+  background: linear-gradient(90deg, rgb(255 250 226 / 0.5), rgb(206 178 116 / 0.55));
+  box-shadow: 0 1px 2px rgb(60 36 8 / 0.25);
+  rotate: -2deg;
+}
+
+.book .paper--found + .paper--letter {
+  margin-top: -14px;
+}
+
+.book__leaf .gbtn {
+  justify-self: center;
+  margin-bottom: 4px;
+}
+
+/* The way out stays at the foot of the window, however many nights lie above it */
+.book .tale__nav {
+  position: sticky;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 2;
+}
+
+.book__empty {
+  padding-top: 8px;
+  font: italic 20px/1.7 var(--serif);
+  text-align: center;
+  color: #5d4a2f;
+}
+
+/* --- Sizes ---------------------------------------------------------------------------- */
+
+@media (min-height: 760px) {
+  .paper--write label {
+    margin-bottom: 1.7em;
+  }
+}
+
+@media (max-width: 699px) {
+  :is(.tale--out, .tale:not(:has(.tale__board, .book__cover))) .tale__sea::after {
+    background: rgb(6 10 24 / 0.66);
+  }
+  .tale .tale__board {
+    padding: 24px 14px 16px;
+  }
+  /* The scene above, the board below, as during the night */
+  .tale--evening {
+    align-items: end;
+  }
+  .paper--write {
+    --margin: 24px;
+  }
+}
+
+@media (max-width: 419px) {
+  .tale {
+    padding-inline: 10px;
+  }
+  .book__cover {
+    padding-left: 28px;
+    padding-right: 11px;
+  }
+  .tale__nav {
+    grid-template-columns: 72px minmax(0, 1fr) 72px;
+    gap: 9px;
+  }
+  .tale__nav.is-end .gbtn {
+    min-width: 72px;
+  }
+}
+
+/* A phone on its side: the paper on the left, what to do about it on the right */
+@media (max-height: 500px) and (min-width: 500px) {
+  .tale--evening .tale__board {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-content: center;
+    width: min(100%, 760px);
+  }
+  .tale--evening .tale__stack {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .tale--evening .tale__weather {
+    align-self: end;
+  }
+  .tale--evening .tale__nav {
+    grid-column: 2;
+    align-self: start;
+    flex-direction: column;
+  }
+  .tale--evening .tale__board:not(:has(.tale__weather)) .tale__nav {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .tale--evening .tale__nav .gbtn--primary {
+    flex: none;
+  }
+  .tale--evening .paper--evening h1 {
+    font-size: 32px;
+  }
+  .paper--evening {
+    padding: 22px 18px 18px;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+  .radio {
+    min-height: 0;
+  }
+  /* The button next to the line, so that a keyboard leaves room for both */
+  .tale--write .tale__board {
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: min(100%, 700px);
+  }
+  .tale--write .tale__nav {
+    flex-direction: column;
+    align-self: center;
+  }
+  .tale--write .gbtn {
+    flex: none;
+  }
+  .tale--write .paper {
+    padding-block: 18px 2px;
+    --top: 18px;
+  }
+}
+
+/* While the last line is written, a keyboard may cover the lower half */
+@media (pointer: coarse), (max-width: 699px) {
+  .tale--write {
+    align-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-new,
+  .is-returning,
+  .closing__line,
+  .closing__unlocked {
+    /* Whatever the rule with the animation is called: none here */
+    animation: none !important;
+  }
+}

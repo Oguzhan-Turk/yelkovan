@@ -1,80 +1,43 @@
-import { STATIONS, type Incident, type World } from '../engine';
-import { h, onPress, setText } from './dom';
-import { TEAM_INFO } from './teams';
-
-/** Bubbles, timers and chips all turn red below this share of the time. */
-const URGENT = 0.35;
+import type { World } from '../engine';
+import { createDevice, type DeviceOptions } from './device';
 
 /**
- * The alarm panel. Shows the incident in front of the character, or, away from every
- * station, the state of all six stations for triage. Stations keep a fixed place in
- * the list, so nothing moves under a finger.
+ * The watch device of a night alone. Shows the incident in front of the character, and
+ * the state of all six stations for triage. In the dark there are no lamps, only a hint.
  */
-export function createPanel(world: World, onPickStation: (id: string) => void) {
-  const chips = STATIONS.map((station) => {
-    const time = h('span', { class: 'chip__time num' });
-    const el = h(
-      'button',
-      { type: 'button', class: 'chip', style: `--team: ${TEAM_INFO[station.team].color}` },
-      h('span', { class: 'chip__name' }, station.name),
-      time,
-    );
-    onPress(el, () => onPickStation(station.id));
-    return { station, el, time };
-  });
-  const queue = h('div', { class: 'queue', role: 'group', 'aria-label': 'İstasyonlar' }, ...chips.map((c) => c.el));
+export function createPanel(world: World, options: DeviceOptions) {
+  const { setting, game } = world;
+  const { dark } = world.config;
+  const device = createDevice(setting, options);
+  if (dark) device.cover(setting.words.blind);
+  let shown = '';
 
-  const team = h('span', { class: 'alarm__team' });
-  const source = h('span', { class: 'alarm__source' });
-  const time = h('span', { class: 'alarm__time num' });
-  const bar = h('div', { class: 'alarm__bar', 'aria-hidden': 'true' });
-  const text = h('p', { class: 'alarm__text' });
-  const detail = h('p', { class: 'alarm__detail' });
-  const alarm = h(
-    'article',
-    { class: 'alarm' },
-    bar,
-    h('header', { class: 'alarm__head' }, team, source, time),
-    // Only the text is announced; the ticking time would drown everything else.
-    h('div', { 'aria-live': 'polite' }, text, detail),
-  );
-
-  const el = h('section', { class: 'panel', 'aria-label': 'Alarm paneli' }, queue, alarm);
-  let shown: Incident | null | undefined;
-
-  function showIncident(incident: Incident): void {
-    const { text: line, clue: [from, to] } = incident.alarm;
-    const clue = line.slice(from, to);
-    alarm.style.setProperty('--team', TEAM_INFO[incident.team].color);
-    team.textContent = TEAM_INFO[incident.team].label;
-    source.textContent = incident.chain ? `${incident.alarm.source} · zincir` : incident.alarm.source;
-    text.replaceChildren(
-      line.slice(0, from),
-      world.isClueVisible(incident) ? h('mark', {}, clue) : clue,
-      line.slice(to),
-    );
-    detail.textContent = incident.detail ?? '';
+  function render(): void {
+    const { selected } = world;
+    const looked = selected ? world.lookProgress(selected) : 1;
+    const state = selected ? `${selected.id} ${looked < 1}` : '';
+    if (state !== shown) {
+      shown = state;
+      device.show(selected && {
+        id: selected.id,
+        station: selected.station,
+        source: selected.alarm.source,
+        text: selected.alarm.text,
+        looking: looked < 1,
+        clue: world.isClueVisible(selected) ? selected.alarm.clue : null,
+        say: selected.speech?.say ?? null,
+        chain: selected.chain,
+        call: selected.call !== null,
+      });
+    }
+    if (looked < 1) device.look(looked, world.lookSeconds > world.config.bluff.lookSeconds);
+    if (selected) device.burn({ left: selected.remaining, lasts: selected.duration }, selected.remaining.toFixed(1));
+    if (dark) return;
+    device.light((station) => {
+      const incident = game.incidents.find((i) => i.station === station);
+      return incident ? { left: incident.remaining, lasts: incident.duration } : null;
+    });
   }
 
-  function render(selected: Incident | null): void {
-    if (selected !== shown) {
-      shown = selected;
-      el.classList.toggle('has-alarm', selected !== null);
-      if (selected) showIncident(selected);
-    }
-    if (selected) {
-      const left = selected.remaining / selected.duration;
-      bar.style.transform = `scaleX(${left})`;
-      alarm.classList.toggle('is-urgent', left < URGENT);
-      setText(time, selected.remaining.toFixed(1));
-    }
-    for (const chip of chips) {
-      const incident = world.game.incidents.find((i) => i.station === chip.station.id);
-      chip.el.classList.toggle('is-active', incident !== undefined);
-      chip.el.classList.toggle('is-urgent', incident !== undefined && incident.remaining / incident.duration < URGENT);
-      setText(chip.time, incident ? `${Math.ceil(incident.remaining)} sn` : '–');
-    }
-  }
-
-  return { el, render };
+  return { ...device, render };
 }

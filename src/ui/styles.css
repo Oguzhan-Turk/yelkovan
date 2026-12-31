@@ -15,6 +15,16 @@
   --dawn: 0;
 }
 
+/*
+ * What a pixel of the stylesheets is. Every length in all of them is a number of these
+ * (scripts/grow-css.ts writes it that way), so a large window shows all of the game larger.
+ */
+@media (min-width: 1281px) and (min-height: 801px) {
+  :root {
+    --px: clamp(1px, min(0.125vh, 0.078125vw), 1.5px);
+  }
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -34,7 +44,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Dawn slowly comes up behind the panel as the shift goes on. */
+/* Dawn slowly comes up behind the panel as the night goes on. */
 .sky {
   position: fixed;
   inset: 0;
@@ -103,100 +113,90 @@ button {
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
-.btn {
-  min-height: 52px;
-  padding: 0 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel-raised);
-  font-weight: 600;
-}
-
-.btn--primary {
-  border-color: var(--amber);
-  background: var(--amber);
-  color: #1c1303;
-}
-
-@media (hover: hover) {
-  .btn:hover {
-    filter: brightness(1.12);
-  }
-}
-
-/* --- Start ---------------------------------------------------------------- */
-
-.start {
-  max-width: 1040px;
-  display: grid;
-  gap: 16px;
-  align-content: center;
-}
-
-.start h1 {
-  font-size: clamp(44px, 9vw, 84px);
-  line-height: 1.05;
+.wordmark {
+  font-size: clamp(48px, 14vw, 88px);
+  font-weight: 800;
+  line-height: 1.15;
   letter-spacing: -0.03em;
 }
 
-.start__tagline {
-  margin-top: 10px;
-  color: var(--muted);
-}
-
-.roles {
-  border: 0;
-  min-width: 0;
-}
-
-.roles legend {
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-
-.roles__row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.role {
-  position: relative;
-  display: grid;
+/* Letter and clock share one cell and one baseline, so the dial stands where the "o" would. */
+.wordmark__o {
+  display: inline-grid;
+  align-items: baseline;
   justify-items: center;
-  gap: 4px;
-  padding: 10px 4px;
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  cursor: pointer;
 }
 
-.role:has(:checked) {
-  border-color: var(--team);
-  background: color-mix(in srgb, var(--team) 16%, var(--panel));
+.wordmark__o > * {
+  grid-area: 1 / 1;
 }
 
-.role:has(:focus-visible) {
-  outline: 2px solid var(--text);
-  outline-offset: 3px;
+.wordmark__o > :first-child {
+  color: transparent;
 }
 
-.role__portrait {
-  width: 72px;
-  height: 72px;
+.wordmark__clock {
+  position: relative;
+  width: 0;
+  height: 0;
 }
 
-.role__name {
-  font-size: 15px;
-  font-weight: 600;
+.wordmark__clock i {
+  position: absolute;
 }
 
-.roles__note {
-  margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--muted);
+/* A round letter reaches a little below the line and above the x-height, as the others do */
+.wordmark__dial {
+  box-sizing: border-box;
+  bottom: -0.03em;
+  left: calc(-0.5ex - 0.03em);
+  width: calc(1ex + 0.06em);
+  height: calc(1ex + 0.06em);
+  border: 0.12em solid currentColor;
+  border-radius: 50%;
+}
+
+/* Both hands turn on the middle of the dial */
+.wordmark__hour,
+.wordmark__hand {
+  --thick: 0.08em;
+  bottom: calc(0.5ex - var(--thick) / 2);
+  left: calc(var(--thick) / -2);
+  width: var(--thick);
+  border-radius: var(--thick);
+  transform-origin: 50% calc(100% - var(--thick) / 2);
+}
+
+.wordmark__hour {
+  --thick: 0.065em;
+  height: calc(0.25ex + 0.02em);
+  background: currentColor;
+  rotate: 95deg;
+}
+
+/* A few minutes past, and out over the ring */
+.wordmark__hand {
+  height: calc(0.5ex + 0.15em);
+  rotate: 21deg;
+}
+
+.wordmark__clock .is-lit {
+  background: linear-gradient(to top, var(--amber), #ffcf6b 55%, #fff3cf);
+  box-shadow:
+    0 0 0.07em #ffd27a,
+    0 0 0.2em rgb(245 184 61 / 0.75);
+}
+
+.wordmark__clock .is-lit::after {
+  content: '';
+  position: absolute;
+  top: -0.28em;
+  left: calc(50% - 0.3em);
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 190 80 / 0.5), rgb(255 170 60 / 0.14) 45%, transparent 70%);
+  animation: burn 6s ease-in-out infinite;
 }
 
 .rules {
@@ -254,49 +254,10 @@ button {
   grid-row: 1 / span 2;
 }
 
-.start__cta {
-  display: grid;
-  gap: 8px;
-}
-
-.notice {
-  margin-top: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--amber);
-  border-radius: var(--radius);
-  font-size: 15px;
-  line-height: 1.4;
-}
-
 .streak {
   font-size: 15px;
   font-weight: 600;
   color: var(--amber);
-}
-
-.role__record {
-  font-size: 13px;
-  line-height: 1.2;
-  color: var(--muted);
-}
-
-.btn--big {
-  display: grid;
-  align-content: center;
-  gap: 1px;
-  min-height: 64px;
-  padding: 8px 16px;
-  line-height: 1.3;
-}
-
-.btn__label {
-  font-size: 18px;
-}
-
-.btn__note {
-  font-size: 13px;
-  font-weight: 500;
-  opacity: 0.85;
 }
 
 .how {
@@ -304,56 +265,97 @@ button {
   line-height: 1.4;
 }
 
-.fold {
-  border-top: 1px solid var(--line);
-}
-
-.fold summary {
-  padding: 11px 2px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.fold[open] {
-  padding-bottom: 14px;
-}
-
-.fold summary .num {
-  margin-left: 4px;
-  color: var(--amber);
-}
-
-.badges {
+.case__shelf {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 4px;
+  padding: 10px 8px;
+  border: 1px solid #33405a;
+  border-radius: 14px;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.05), transparent 30%),
+    linear-gradient(160deg, #1b2338, #0e1421);
+  box-shadow: inset 0 2px 14px rgb(0 0 0 / 0.55);
 }
 
-.badge {
-  padding: 8px 10px;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--muted);
+.case__pin {
+  display: grid;
+  place-items: center;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
 }
 
-.badge strong {
-  display: block;
+.case__pin .badge-art {
+  width: min(100%, 60px);
+  height: auto;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.5));
+  transition: transform 0.15s;
+}
+
+.case__pin[aria-pressed='true'] {
+  background: rgb(245 184 61 / 0.13);
+  box-shadow: inset 0 0 0 1px rgb(245 184 61 / 0.55);
+}
+
+.case__pin[aria-pressed='true'] .badge-art {
+  transform: scale(1.06);
+}
+
+.case__story {
+  display: grid;
+  min-height: 3.1em;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #b9c4d7;
+}
+
+.case__secrets {
+  margin-top: 8px;
   font-size: 14px;
+  font-weight: 700;
+  color: #ffcf6b;
+  font-variant-numeric: tabular-nums;
 }
 
-.badge.is-owned {
-  border: 1px solid var(--amber);
-  background: color-mix(in srgb, var(--amber) 12%, var(--panel));
-}
-
-.badge.is-owned strong {
+.case__story strong {
+  font-size: 16px;
   color: var(--text);
 }
 
-.start__note {
+.outdated {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  background: var(--amber);
+  color: #1c1303;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Not over the buttons of a night that is being played. */
+body:has(.play) .outdated {
+  display: none;
+}
+
+/* The same strip at the other end: over the clock of a night, for a moment. */
+.halt {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  padding: max(10px, env(safe-area-inset-top)) 16px 10px;
+  background: var(--amber);
+  color: #1c1303;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.note {
   margin-top: 8px;
   font-size: 14px;
   line-height: 1.4;
@@ -361,27 +363,13 @@ button {
 }
 
 @media (max-width: 859px) {
-  .start {
-    gap: 12px;
-    padding-bottom: 0;
-  }
-  .role__portrait {
-    width: 60px;
-    height: 60px;
-  }
-  .help .rules {
-    margin-top: 10px;
-    gap: 4px;
-  }
-  .welcome .roles__note {
-    display: none;
-  }
   .guide {
     margin-top: 10px;
   }
+  /* Icon, name, hint and, with a keyboard, the key: one line each. The longest name is "Söndür-yak". */
   .guide__row {
-    grid-template-columns: auto 72px 1fr;
-    padding: 5px 12px;
+    grid-template-columns: auto 92px 1fr auto;
+    padding: 6px 12px;
   }
   .guide .icon {
     grid-row: 1;
@@ -391,93 +379,57 @@ button {
   .guide dd {
     grid-column: 3;
   }
-  /* Keep the button under the thumb even when the rules need scrolling. */
-  .start__cta {
-    position: sticky;
-    bottom: 0;
-    order: 1;
-    padding: 10px 0 max(10px, env(safe-area-inset-bottom));
-    background: var(--bg);
-    text-align: center;
+  .guide .key {
+    grid-column: 4;
+    grid-row: 1;
   }
 }
 
 @media (min-width: 860px) {
-  .start {
-    grid-template-columns: 1.1fr 1fr;
-    grid-template-rows: auto auto auto;
-    column-gap: 64px;
-    row-gap: 24px;
-  }
-  .start > * {
-    grid-column: 1;
-  }
-  .start > .help {
-    grid-column: 2;
-    grid-row: 1 / span 3;
-    align-self: center;
-  }
-  .role__portrait {
-    width: 88px;
-    height: 88px;
-  }
   .guide__row {
-    padding: 12px 16px;
+    padding: 11px 16px;
   }
 }
 
-/* --- Welcome -------------------------------------------------------------- */
+/* --- Perks ------------------------------------------------------------------ */
 
-.welcome {
-  max-width: 560px;
+.perk-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+
+.perk-chip {
+  position: relative;
   display: grid;
-  gap: 18px;
-  align-content: center;
-}
-
-.rival-card {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 14px;
-  align-items: center;
-  padding: 14px 16px 14px 10px;
-  border: 2px solid var(--team);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--team) 12%, var(--panel));
-}
-
-.rival-card__portrait {
-  width: 96px;
-  height: 96px;
-}
-
-.rival-card h1 {
-  font-size: 22px;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.rival-card p {
-  margin-top: 6px;
-  font-size: 15px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.rival-card__title {
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #6a5426;
+  border-radius: 9px;
+  background: #2a2316;
   color: var(--amber);
 }
 
-.welcome .role__portrait {
-  width: 60px;
-  height: 60px;
+.perk-chip .icon {
+  width: 21px;
+  height: 21px;
 }
 
-@media (max-width: 859px) {
-  .welcome {
-    gap: 12px;
-    padding-bottom: 0;
-  }
+.perk-chip__count {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--amber);
+  color: #1c1303;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
 }
 
 /* --- Play ----------------------------------------------------------------- */
@@ -485,7 +437,8 @@ button {
 .play {
   height: 100%;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* The room is as wide as the screen; whatever is left below goes to the panel and the buttons. */
+  grid-template-rows: auto minmax(0, calc(100vw - 20px)) minmax(min-content, 1fr);
   gap: 6px;
   padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
     max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
@@ -495,16 +448,85 @@ button {
 }
 
 .hud {
+  min-width: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 14px;
   align-items: baseline;
+}
+
+.hud__time {
+  white-space: nowrap;
 }
 
 .hud__clock {
   font-size: 26px;
   line-height: 1.1;
   font-weight: 600;
+}
+
+.hud__night {
+  margin-right: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--amber);
+}
+
+.hud__extras {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  list-style: none;
+}
+
+.hud__extras .perk-chip {
+  flex: none;
+}
+
+.hud__extras[hidden] {
+  display: none;
+}
+
+.hud__extras .perk-chip {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.hud__extras .perk-chip .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.hud__extras .perk-chip__count {
+  min-width: 13px;
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.surprise-chip {
+  /* Gives way when there are many perks; the banner has already said it. */
+  flex: 0 1 auto;
+  min-width: 26px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px 0 6px;
+  border: 1px solid #6d5bb0;
+  border-radius: 7px;
+  background: #251f45;
+  color: #ded4ff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.surprise-chip .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .hud__until {
@@ -544,6 +566,8 @@ button {
   grid-column: 1 / -1;
   display: flex;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   font: 600 13px/18px var(--mono);
   white-space: nowrap;
 }
@@ -567,20 +591,28 @@ button {
   color: var(--green);
 }
 
+.hud__rival[data-lead='level'] {
+  color: #b9c4d7;
+}
+
 .hud__rival[data-lead='behind'] {
   color: #ff938d;
 }
 
 .mute {
+  /* A full finger wide, without making the row any taller: the edges lie over its neighbours. */
+  position: relative;
+  z-index: 1;
+  flex: none;
   align-self: center;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 32px;
-  margin: -4px -6px -4px 0;
+  width: 44px;
+  height: 44px;
+  margin: -11px 0 -11px -11px;
   border: 0;
   background: none;
-  color: var(--muted);
+  color: var(--text);
 }
 
 .mute .icon {
@@ -605,6 +637,61 @@ button {
   font-size: 14px;
   font-weight: 600;
   border-radius: 4px;
+}
+
+/* Healing: the amount comes up beside the number, in the room the label leaves. */
+.hud__gain {
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: end;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+}
+
+/* Said where they stand, or the label would give up its place to the mark */
+.hud__meter > .hud__gain ~ * {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.hud__meter:has(> .hud__gain) > .hud__label {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.hud__meter > .hud__gain ~ .meter {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.hud__gain.is-up {
+  animation: gain-note 1.4s ease-out;
+}
+
+@keyframes gain-note {
+  0% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  20%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* The same without the rise */
+@keyframes gain-seen {
+  15%,
+  80% {
+    opacity: 1;
+  }
 }
 
 .meter {
@@ -633,9 +720,13 @@ button {
   background: var(--red);
 }
 
+.narrow-only {
+  display: none;
+}
+
 .room {
   display: grid;
-  place-items: center;
+  place-items: start center;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -649,223 +740,10 @@ button {
 }
 
 .console {
+  /* Holds the watch device; its looks and inner sizes are in device.css. */
   display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.log {
-  font: 600 13px/20px var(--sans);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.log[data-tone='good'] {
-  color: var(--green);
-}
-
-.log[data-tone='bad'] {
-  color: #ff938d;
-}
-
-.log[data-tone='info'] {
-  color: var(--amber);
-}
-
-/* Queue and alarm share one cell, so the room never changes size. */
-.panel {
-  display: grid;
-  height: 118px;
-  border-radius: var(--radius);
-}
-
-.panel > * {
-  grid-area: 1 / 1;
   min-width: 0;
   min-height: 0;
-}
-
-.panel.has-alarm .queue,
-.panel:not(.has-alarm) .alarm {
-  visibility: hidden;
-}
-
-.queue {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
-}
-
-.chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.chip__name::before {
-  content: '';
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: var(--team);
-}
-
-.chip.is-active {
-  border-color: var(--team);
-  background: color-mix(in srgb, var(--team) 16%, var(--panel));
-  color: var(--text);
-  font-weight: 600;
-}
-
-.chip.is-urgent {
-  border-color: var(--red);
-  background: color-mix(in srgb, var(--red) 26%, var(--panel));
-}
-
-.alarm {
-  position: relative;
-  overflow: hidden;
-  padding: 11px 12px 8px;
-  border: 2px solid var(--team);
-  border-radius: var(--radius);
-  background: var(--panel-raised);
-}
-
-.alarm.is-urgent {
-  border-color: var(--red);
-}
-
-.alarm__bar {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: var(--team);
-  transform-origin: left;
-}
-
-.is-urgent .alarm__bar {
-  background: var(--red);
-}
-
-.alarm__head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 3px;
-  font-size: 13px;
-  line-height: 1.3;
-}
-
-.alarm__team {
-  color: var(--team);
-  font-weight: 700;
-}
-
-.alarm__source {
-  flex: 1;
-  color: var(--muted);
-}
-
-.alarm__time {
-  font-weight: 600;
-}
-
-.alarm__text {
-  font-size: 16px;
-  line-height: 1.32;
-}
-
-.alarm__text mark {
-  padding: 0 3px;
-  margin: 0 -1px;
-  border-radius: 4px;
-  background: var(--amber);
-  color: #1c1303;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
-.alarm__detail {
-  margin-top: 2px;
-  font-size: 14px;
-  line-height: 1.3;
-  color: #b9c4d7;
-}
-
-.actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.action {
-  position: relative;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 3px;
-  height: 70px;
-  border: 1px solid #4a5c7e;
-  border-radius: var(--radius);
-  background: #243049;
-  transition: background-color 0.15s, color 0.15s;
-}
-
-.is-idle .action {
-  border-color: var(--line);
-  background: var(--panel);
-  color: var(--muted);
-}
-
-.action__label {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.action__hint {
-  display: none;
-}
-
-.action .key {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-}
-
-.action__new {
-  position: absolute;
-  top: -8px;
-  right: 6px;
-  padding: 0 7px;
-  border-radius: 9px;
-  background: var(--amber);
-  color: #1c1303;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-}
-
-.action:active {
-  border-color: var(--text);
-  background: #33446a;
-}
-
-@media (hover: hover) {
-  .action:hover,
-  .chip:hover {
-    border-color: var(--muted);
-  }
 }
 
 .flash-good {
@@ -880,33 +758,52 @@ button {
   animation: nudge 0.3s ease-out;
 }
 
-/* Short phones: give the room every pixel that is left. */
-@media (max-width: 699px) and (max-height: 620px) {
-  .panel {
-    height: 104px;
+.shake {
+  animation: shake 0.32s ease-out;
+}
+
+@media (max-width: 459px) {
+  .hud__until {
+    display: none;
   }
-  .alarm {
-    padding: 9px 10px 5px;
+  .hud__extras {
+    gap: 3px;
   }
-  .alarm__text {
-    font-size: 15px;
-    line-height: 1.25;
+}
+
+@media (max-width: 359px) {
+  .hud__clock {
+    font-size: 21px;
   }
-  .alarm__detail {
+  .hud__night {
+    margin-right: 5px;
     font-size: 13px;
   }
-  .action {
-    height: 60px;
+  .hud__score {
+    font-size: 17px;
+  }
+  .hud__points {
+    gap: 5px;
+  }
+}
+
+/* Phones either way up have no room for whole sentences next to the rival's name. */
+@media (max-width: 699px), (max-height: 500px) and (orientation: landscape) {
+  .wide-only {
+    display: none;
+  }
+  .narrow-only {
+    display: inline;
   }
 }
 
 /* Phones on their side: the room gets the full height, everything else sits next to it. */
 @media (max-height: 500px) and (orientation: landscape) {
   .play {
-    grid-template-columns: minmax(0, calc(100dvh - 16px)) minmax(228px, 1fr);
+    grid-template-columns: minmax(0, calc(100dvh - 8px - max(8px, env(safe-area-inset-bottom)))) minmax(228px, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     gap: 4px 12px;
-    padding-block: 8px;
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
   }
   .room {
     grid-column: 1;
@@ -916,80 +813,137 @@ button {
   .console {
     grid-column: 2;
   }
-  .console {
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 4px;
+  .hud {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2px 10px;
+  }
+  .hud__clock {
+    font-size: 20px;
+  }
+  .hud__night {
+    margin-right: 5px;
+    font-size: 13px;
+  }
+  .hud__score {
+    font-size: 16px;
+  }
+  .hud__combo {
+    font-size: 13px;
+  }
+  .hud__points {
+    gap: 5px;
+  }
+  .hud__time {
+    grid-column: 1;
+  }
+  .hud__uptime,
+  .hud__energy {
+    font-size: 13px;
   }
   .hud__until {
     display: none;
   }
-  .panel {
-    height: auto;
-  }
-  .alarm {
-    padding: 8px 10px 4px;
-  }
-  .alarm__text {
-    font-size: 15px;
-    line-height: 1.25;
-  }
-  .alarm__detail {
-    font-size: 13px;
-    line-height: 1.2;
-  }
-  .actions {
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .action {
-    grid-template-columns: auto auto;
-    align-items: center;
-    column-gap: 8px;
-    height: 44px;
-  }
-  .action .icon {
-    width: 20px;
+  .hud__extras .perk-chip,
+  .surprise-chip {
     height: 20px;
   }
-  .action .key {
-    display: none;
+  .hud__extras .perk-chip {
+    width: 20px;
+  }
+  .surprise-chip {
+    font-size: 12px;
   }
 }
 
-/* Wide windows: room on the left, panel and actions on the right. */
+/* Low windows: every pixel goes to the device. */
+@media (max-height: 360px) and (orientation: landscape) {
+  /* One line more, for the rival: the rows above move together. */
+  .play:has(.hud__rival:not([hidden])) .hud {
+    gap: 0 10px;
+  }
+  .play:has(.hud__rival:not([hidden])) .hud__meter .meter {
+    height: 4px;
+  }
+  .play:has(.hud__rival:not([hidden])) .hud__label {
+    display: none;
+  }
+  .hud__rival {
+    line-height: 14px;
+  }
+}
+
+/* The smallest phones on their side: the alarm needs the lines, everything else can wait. */
+@media (max-height: 340px) and (orientation: landscape) {
+  .hud__clock {
+    font-size: 17px;
+  }
+  .hud__night {
+    font-size: 12px;
+  }
+  .hud__score {
+    font-size: 14px;
+  }
+  .hud__rival {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .play:has(.is-showing) :is(.hud__extras, .hud__label) {
+    display: none;
+  }
+  .hud__meter .meter {
+    height: 4px;
+  }
+}
+
+/*
+ * Wide windows: room on the left, device on the right. The room is a square as high as the
+ * window allows, so its column is no wider than that and the two stand next to each other.
+ */
 @media (min-width: 700px) and (min-height: 501px) and (orientation: landscape) {
   .play {
-    max-width: 1240px;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    --chrome: 76px;
+    --height: 100dvh;
+    max-width: 1400px;
+    grid-template-columns: minmax(0, calc(var(--height) - var(--chrome))) clamp(330px, 36vw, 380px);
     grid-template-rows: auto minmax(0, 1fr);
+    justify-content: center;
     column-gap: 24px;
+  }
+  .play:has(.hud__extras:not([hidden])) {
+    --chrome: 104px;
   }
   .hud {
     grid-column: 1 / -1;
     grid-template-columns: auto 1fr 1fr auto;
-    gap: 24px;
+    gap: 8px 24px;
     align-items: center;
   }
   .hud__points {
     grid-column: 4;
   }
+  .room {
+    place-items: center;
+  }
   .console {
     align-content: center;
-    gap: 12px;
-  }
-  .actions {
-    grid-template-columns: 1fr 1fr;
   }
 }
 
 @media (min-width: 860px) and (min-height: 560px) and (orientation: landscape) {
   .play {
+    --chrome: 112px;
+    --height: min(100dvh, 1000px);
     max-height: 1000px;
+    grid-template-columns: minmax(0, calc(var(--height) - var(--chrome))) clamp(340px, 33vw, 430px);
+    column-gap: 32px;
     padding: 20px 24px 24px;
     row-gap: 16px;
   }
+  .play:has(.hud__extras:not([hidden])) {
+    --chrome: 146px;
+  }
   .hud {
-    gap: 40px;
+    gap: 10px 40px;
   }
   .hud__clock {
     font-size: 44px;
@@ -1005,53 +959,12 @@ button {
   .hud__energy {
     font-size: 18px;
   }
+  .hud__gain {
+    font-size: 14px;
+  }
   .meter {
     height: 8px;
     border-radius: 4px;
-  }
-  .console {
-    gap: 16px;
-  }
-  .log {
-    font-size: 15px;
-  }
-  .panel {
-    height: 196px;
-  }
-  .queue {
-    gap: 8px;
-  }
-  .chip {
-    font-size: 15px;
-  }
-  .alarm {
-    padding: 20px 18px 14px;
-  }
-  .alarm__head {
-    margin-bottom: 8px;
-    font-size: 15px;
-  }
-  .alarm__text {
-    font-size: 20px;
-    line-height: 1.4;
-  }
-  .alarm__detail {
-    margin-top: 6px;
-    font-size: 16px;
-  }
-  .actions {
-    gap: 12px;
-  }
-  .action {
-    height: 100px;
-  }
-  .action__label {
-    font-size: 18px;
-  }
-  .action__hint {
-    display: block;
-    font-size: 13px;
-    color: var(--muted);
   }
 }
 
@@ -1068,218 +981,55 @@ button {
   }
 }
 
-/* --- End ------------------------------------------------------------------ */
+/* --- Results ---------------------------------------------------------------- */
 
-.end {
-  max-width: 600px;
+.new-badges {
   display: grid;
-  gap: 14px;
-  align-content: center;
-}
-
-/* The part people screenshot: who you were tonight. */
-.hero {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-}
-
-.end__outcome {
-  font-size: 18px;
-  line-height: 1.3;
-  outline: none;
-}
-
-.end__outcome.is-won {
-  color: var(--green);
-}
-
-.end__outcome.is-lost {
-  color: #ff938d;
-}
-
-.hero__portrait {
-  width: 112px;
-  height: 112px;
-  margin-top: 6px;
-}
-
-.hero__label {
-  margin-top: 6px;
-  font-size: 15px;
-  color: #c3cddd;
-}
-
-.hero__title {
-  font-size: clamp(32px, 9.4vw, 52px);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  color: var(--amber);
-}
-
-.hero__line {
-  margin-top: 8px;
-  max-width: 40ch;
-  line-height: 1.4;
-  text-wrap: balance;
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, auto);
-  justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
+  justify-items: center;
 }
 
-.stat dt {
-  font-size: 13px;
-  line-height: 1.3;
-  color: var(--muted);
+.new-badges h2 {
+  font: 800 1.05rem/1.2 var(--display);
+  color: #ffd98a;
 }
 
-.stat dd {
-  font-size: clamp(15px, 4.4vw, 20px);
-  font-weight: 600;
-}
-
-.duel {
-  padding: 12px 14px;
-  border: 2px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  text-align: center;
-}
-
-.duel--win {
-  border-color: var(--green);
-}
-
-.duel--loss {
-  border-color: var(--red);
-}
-
-.duel__verdict {
-  font-size: 18px;
-  overflow-wrap: anywhere;
-}
-
-.duel table {
-  width: 100%;
-  margin-top: 6px;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-
-.duel th,
-.duel td {
-  padding: 2px 4px;
-  overflow-wrap: anywhere;
-}
-
-.duel thead th {
-  font-size: 15px;
-}
-
-.duel tbody th {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.duel__title {
-  margin-top: 4px;
-  font-size: 14px;
-  color: var(--amber);
-}
-
-.end__notes {
-  font-weight: 600;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.end__badges {
+.new-badges ul {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  gap: 10px 6px;
+  list-style: none;
 }
 
-.badge-chip {
-  padding: 1px 10px;
-  border: 1px solid var(--amber);
-  border-radius: 999px;
-  font-weight: 600;
+.new-badges__part {
+  color: #ffd98a;
+  font: 700 0.95rem/1.35 var(--display);
+  text-align: center;
+  text-wrap: balance;
 }
 
-.end__cta {
+.new-badges li {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  transition: opacity 0.2s;
-}
-
-.end__cta[inert] {
-  opacity: 0.5;
-}
-
-/* Always in reach on a phone, however long the result is. */
-@media (max-width: 859px) {
-  .end {
-    align-content: start;
-  }
-  .end__cta--main {
-    position: sticky;
-    bottom: 0;
-    margin-inline: -16px;
-    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
-    background: var(--bg);
-  }
-  .end .hero__portrait {
-    width: 92px;
-    height: 92px;
-  }
-}
-
-.end__cta .btn {
-  padding-inline: 10px;
-}
-
-.end__cta .btn:not(.btn--big) {
-  min-height: 46px;
-}
-
-.btn--quiet,
-.end__cta .btn--quiet {
-  grid-column: 1 / -1;
-  min-height: 44px;
-  border-color: transparent;
-  background: transparent;
-  color: #b4c0d4;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.end__status {
-  min-height: 1.5em;
-  margin-top: -8px;
-  font-size: 14px;
+  justify-items: center;
+  gap: 3px;
+  width: 84px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
   text-align: center;
-  color: var(--green);
 }
 
-.end__worst {
-  font-size: 14px;
-  text-align: center;
-  color: #b4c0d4;
+.badge-art--fresh {
+  width: 60px;
+  height: 60px;
+  filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.5));
+  animation: badge-pop 0.65s calc(0.35s + var(--turn, 0) * 0.16s) backwards ease-out;
+}
+
+.badge-art__shine {
+  transform: translateX(-110px);
+  animation: badge-shine 0.9s calc(1s + var(--turn, 0) * 0.16s) ease-in-out;
 }
 
 .field {
@@ -1299,43 +1049,6 @@ button {
   overflow-wrap: anywhere;
 }
 
-/* --- Challenge dialog ------------------------------------------------------ */
-
-.sheet {
-  width: min(440px, calc(100vw - 24px));
-  margin: auto;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--panel);
-  color: var(--text);
-}
-
-.sheet::backdrop {
-  background: rgb(5 8 15 / 0.75);
-}
-
-.sheet__body {
-  display: grid;
-  gap: 10px;
-  padding: 20px;
-}
-
-.sheet__body h2 {
-  font-size: 22px;
-  line-height: 1.2;
-}
-
-.sheet__body p,
-.sheet__body label {
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.sheet__status {
-  min-height: 1.4em;
-  color: var(--green);
-}
-
 /* --- Motion --------------------------------------------------------------- */
 
 @keyframes flash-good {
@@ -1350,6 +1063,34 @@ button {
   }
 }
 
+@keyframes burn {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+}
+
+/* Dropped like a medal on its ribbon: down, a little too far, and it swings out */
+@keyframes badge-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-84px) rotate(-16deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(7px) rotate(8deg);
+  }
+  70% {
+    transform: translateY(-3px) rotate(-4deg);
+  }
+}
+
+@keyframes badge-shine {
+  to {
+    transform: translateX(110px);
+  }
+}
+
 @keyframes nudge {
   25% {
     transform: translateX(-5px);
@@ -1359,9 +1100,32 @@ button {
   }
 }
 
+@keyframes shake {
+  20% {
+    transform: translateX(-7px) rotate(-0.7deg);
+  }
+  45% {
+    transform: translateX(6px) rotate(0.6deg);
+  }
+  70% {
+    transform: translateX(-4px) rotate(-0.3deg);
+  }
+}
+
 /* Feedback stays (colour and text), movement goes. */
 @media (prefers-reduced-motion: reduce) {
-  .nudge {
-    animation: none;
+  .nudge,
+  .shake,
+  .badge-art--fresh,
+  .badge-art__shine,
+  .wordmark__clock .is-lit::after {
+    /* Whatever the rule with the animation is called: none here */
+    animation: none !important;
+  }
+  .hud__gain.is-up {
+    animation-name: gain-seen;
+  }
+  .case__pin .badge-art {
+    transition: none;
   }
 }

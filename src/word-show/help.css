@@ -1,0 +1,35 @@
+/* The window behind the "?" of the studio. It brings its own style, so that the waiting room may open it too. */
+.word-help {
+  width: min(520px, calc(100vw - 24px));
+}
+
+.word-help__list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.word-help__item {
+  display: grid;
+  grid-template-columns: 144px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.word-help__picture {
+  width: 144px;
+  height: 84px;
+  border: 2px solid #070b13;
+  border-radius: 10px;
+}
+
+.word-help__item p {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.word-help .gbtn {
+  width: 100%;
+}

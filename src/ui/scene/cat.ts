@@ -1,7 +1,10 @@
-import { STATIONS, type Point } from '../../engine';
-import { box, disc, mix, type Ctx } from './paint';
+import { distance, type Point } from '../../engine';
+import { CAT_EYES, nappingCat, sittingCat, walkingCat } from '../kit/cats';
+import { disc, fade, label, mix, type Ctx } from './paint';
 
-interface Perch {
+export { nappingCat, sittingCat, walkingCat };
+
+export interface Perch {
   /** Where the cat walks to. */
   readonly floor: Point;
   /** Where it ends up sitting, if that is somewhere it has to jump to. */
@@ -11,35 +14,35 @@ interface Perch {
   readonly nap?: boolean;
 }
 
-const deskPerches: Perch[] = STATIONS.filter((s) => s.team !== 'backend').map(({ id, team, box: b }) => ({
-  floor: { x: team === 'frontend' ? 21 : 79, y: b.y + b.h + 1 },
-  seat: { x: team === 'frontend' ? b.x + 7 : b.x + 8.5, y: b.y + b.h - 4.4 },
-  station: id,
-}));
-const BEANBAG: Perch = { floor: { x: 82, y: 90 }, seat: { x: 89.6, y: 92.6 }, nap: true };
-const PERCHES: readonly Perch[] = [
-  ...deskPerches,
-  BEANBAG,
-  { floor: { x: 60, y: 66 } },
-  { floor: { x: 37, y: 50 } },
-  { floor: { x: 34, y: 91 } },
-];
+export interface Coat {
+  readonly fur: string;
+  readonly stripe: string;
+  readonly cream: string;
+  /** Unless they are green. */
+  readonly eyes?: string;
+  /** The colour of a collar, if it belongs to somebody. */
+  readonly collar?: string;
+}
 
-const FUR = '#e39a4f';
-const STRIPE = '#b96f30';
-const CREAM = '#fbe6c8';
-const INK = '#221a24';
+/**
+ * What the cat is up to tonight.
+ *   wander: strolls between favourite spots and leaves when a station starts ringing
+ *   typist: sits on the stations, ringing or not
+ *   guide:  waits at the station it is sent to; wanders when there is none
+ */
+export type CatMood = 'wander' | 'typist' | 'guide';
+
 const SPEED = 13;
+const GUIDE_SPEED = 30;
 const JUMP_SECONDS = 0.35;
 
 /**
- * The office cat. Pure decoration: it wanders between favourite spots, likes to sit on
- * keyboards, and leaves when the station starts ringing. Lives outside the engine, so
- * it may use real randomness.
+ * The resident cat. It never changes anything in the game: at most it shows which station is
+ * bluffing (`World.catMark`). Lives outside the engine, so it may use real randomness.
  */
 export class Cat {
-  private perch: Perch = BEANBAG;
-  private at: Point = BEANBAG.floor;
+  private perch: Perch;
+  private at: Point;
   /** 0 on the floor, 1 on the seat. */
   private raised = 1;
   private leaving = false;
@@ -47,8 +50,26 @@ export class Cat {
   private heading = -1;
   private stride = 0;
   private walking = false;
+  /** Where the guide has been sent to. */
+  private errand: Perch | null = null;
+  /** Units a second on the errand it is on now. */
+  private pace = GUIDE_SPEED;
+  /** Seconds it has been on its way without being seen on it, for when nothing moves. */
+  private away = 0;
 
-  constructor(private readonly calm: boolean) {}
+  constructor(
+    private readonly perches: readonly Perch[],
+    private readonly coat: Coat,
+    private readonly mood: CatMood,
+    private readonly calm: boolean,
+    /** Seconds a guide takes from being sent to sitting there (`config.catSeconds`). */
+    private readonly errandSeconds = 0,
+  ) {
+    this.perch = perches.find((p) => p.nap) ?? perches[0]!;
+    this.at = this.perch.floor;
+    if (mood === 'typist') this.wait = 1.5;
+    if (calm && mood === 'typist') this.perch = perches.find((p) => p.seat && p.station) ?? this.perch;
+  }
 
   get position(): Point {
     const { seat } = this.perch;
@@ -57,28 +78,43 @@ export class Cat {
     return { x: mix(this.at.x, seat.x, this.raised), y: mix(this.at.y, seat.y, this.raised) - arc };
   }
 
-  update(dt: number, ringing: ReadonlySet<string>): void {
-    if (this.calm) return;
+  private get spots(): readonly Perch[] {
+    return this.mood === 'typist' ? this.perches.filter((p) => p.station) : this.perches;
+  }
+
+  /** `errand`: the perch a guide should wait at, if any. */
+  update(dt: number, ringing: ReadonlySet<string>, errand: Perch | null): void {
+    // Without idle motion a guide still has to be where it is needed.
+    if (this.calm) {
+      this.sitAt(dt, ringing, errand);
+      return;
+    }
     this.walking = false;
+    if (errand?.station !== this.errand?.station) {
+      this.errand = errand;
+      if (errand && errand.station !== this.perch.station) {
+        this.leaving = true;
+        this.pace = this.paceTo(errand);
+      }
+    }
     if (this.leaving) {
       this.raised = this.perch.seat ? Math.max(0, this.raised - dt / JUMP_SECONDS) : 0;
       if (this.raised === 0) {
         this.leaving = false;
-        const options = PERCHES.filter((p) => p !== this.perch && !(p.station && ringing.has(p.station)));
-        this.perch = options[Math.floor(Math.random() * options.length)]!;
+        this.perch = this.errand ?? this.nextSpot(ringing);
         this.wait = 5 + Math.random() * 7;
       }
       return;
     }
 
     const { floor, seat, station } = this.perch;
-    const dx = floor.x - this.at.x;
-    const dy = floor.y - this.at.y;
-    const left = Math.hypot(dx, dy);
-    const disturbed = station !== undefined && ringing.has(station);
+    const left = distance(floor, this.at);
+    // A guide that was not sent here may not sit by a ringing station: that would call it a liar
+    const disturbed = this.mood !== 'typist' && !this.errand && station !== undefined && ringing.has(station);
     if (left > 0.01) {
-      const step = Math.min(left, SPEED * dt);
-      this.at = { x: this.at.x + (dx / left) * step, y: this.at.y + (dy / left) * step };
+      const dx = floor.x - this.at.x;
+      const step = Math.min(left, (this.errand ? this.pace : SPEED) * dt);
+      this.at = { x: this.at.x + (dx / left) * step, y: this.at.y + ((floor.y - this.at.y) / left) * step };
       this.stride += step * 1.5;
       if (Math.abs(dx) > 0.5) this.heading = Math.sign(dx);
       this.walking = true;
@@ -89,8 +125,39 @@ export class Cat {
       this.raised = Math.min(1, this.raised + dt / JUMP_SECONDS);
       return;
     }
+    if (this.errand) return;
     this.wait -= dt;
     if (this.wait <= 0 || disturbed) this.leaving = true;
+  }
+
+  /** Quick enough, or slow enough, to be up and sitting just when the rules count it as there. */
+  private paceTo({ floor, seat }: Perch): number {
+    const jumps = (this.perch.seat ? this.raised * JUMP_SECONDS : 0) + (seat ? JUMP_SECONDS : 0);
+    const walk = this.errandSeconds - jumps;
+    return walk > 0 ? distance(floor, this.at) / walk : GUIDE_SPEED;
+  }
+
+  /** Without motion a guide is not seen walking, but it takes as long, and it is as careful where it sits. */
+  private sitAt(dt: number, ringing: ReadonlySet<string>, errand: Perch | null): void {
+    const { station } = this.perch;
+    // Sent somewhere else, it starts over, as the rules do
+    if (errand?.station !== this.errand?.station) {
+      this.errand = errand;
+      this.away = 0;
+    }
+    const to = errand
+      ? errand.station === station ? null : errand
+      : this.mood === 'guide' && station !== undefined && ringing.has(station) ? this.spots.find((p) => !p.station) ?? null : null;
+    this.away = to ? this.away + dt : 0;
+    if (!to || (errand && this.away < this.errandSeconds)) return;
+    this.perch = to;
+    this.at = to.floor;
+    this.away = 0;
+  }
+
+  private nextSpot(ringing: ReadonlySet<string>): Perch {
+    const options = this.spots.filter((p) => p !== this.perch && (this.mood === 'typist' || !(p.station && ringing.has(p.station))));
+    return options[Math.floor(Math.random() * options.length)]!;
   }
 
   draw(ctx: Ctx, time: number): void {
@@ -98,70 +165,31 @@ export class Cat {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(this.heading, 1);
-    if (this.walking) this.drawWalking(ctx);
-    else if (this.perch.nap && this.raised === 1) this.drawNapping(ctx, time);
-    else this.drawSitting(ctx, time);
+    if (this.walking) walkingCat(ctx, this.coat, this.stride);
+    else if (this.perch.nap && this.raised === 1) nappingCat(ctx, this.coat, time, this.calm);
+    else sittingCat(ctx, this.coat, time, this.calm);
     ctx.restore();
+    if (this.mood === 'typist' && this.perch.seat && this.perch.station && this.raised === 1) this.drawTyping(ctx, x, y, time);
   }
 
-  private drawWalking(ctx: Ctx): void {
-    disc(ctx, 0, 0, 3.6, 0.9, 'rgba(4, 6, 14, 0.4)');
-    for (const [i, lx] of [-2, -1.1, 1.3, 2.1].entries()) {
-      box(ctx, lx + Math.sin(this.stride + i * 1.7) * 0.7 - 0.4, -2, 0.85, 2, 0.4, i % 2 ? FUR : STRIPE);
+  /** All that can be seen of it in the dark. */
+  drawEyes(ctx: Ctx, time: number): void {
+    if (this.perch.nap && this.raised === 1) return;
+    if (!this.calm && time % 5.3 < 0.16) return;
+    const { x, y } = this.position;
+    const { x: hx, y: hy } = this.walking ? CAT_EYES.walks : CAT_EYES.sits;
+    for (const d of [-1, 1]) disc(ctx, x + (hx + d * CAT_EYES.apart) * this.heading, y + hy, 0.42, 0.55, '#d9f59a');
+  }
+
+  private drawTyping(ctx: Ctx, x: number, y: number, time: number): void {
+    if (this.calm) return;
+    const words = ['jjjj', 'şş;', 'ggğ', 'ööö.'];
+    for (let i = 0; i < 2; i++) {
+      const t = (time * 0.4 + i * 0.5) % 1;
+      fade(ctx, Math.sin(t * Math.PI));
+      const word = words[(Math.floor(time * 0.4 + i * 0.5) + i * 2) % words.length]!;
+      label(ctx, word, x + (i ? 4 : -3), y - 9 - t * 5, 2.6, '#ffe9c4', { outline: '#0c111c' });
     }
-    tail(ctx, -2.8, -3.4, -4.6, -6.6 + Math.sin(this.stride * 0.5) * 0.4);
-    disc(ctx, 0, -3, 3.3, 1.7, FUR);
-    stripes(ctx, -1.6, -4.5);
-    head(ctx, 3, -4.6, true);
+    ctx.globalAlpha = 1;
   }
-
-  private drawSitting(ctx: Ctx, time: number): void {
-    disc(ctx, 0, 0, 2.8, 0.9, 'rgba(4, 6, 14, 0.4)');
-    tail(ctx, -1.4, -0.7, -4.2, -1.2 - (this.calm ? 0 : Math.sin(time * 2.4) * 0.9));
-    disc(ctx, 0, -2.3, 2.3, 2.5, FUR);
-    disc(ctx, 0.5, -1.9, 1.2, 1.7, CREAM);
-    box(ctx, -0.6, -0.9, 1, 0.9, 0.4, CREAM);
-    box(ctx, 0.7, -0.9, 1, 0.9, 0.4, CREAM);
-    head(ctx, 0.3, -5.6, this.calm || time % 5.3 > 0.16);
-  }
-
-  private drawNapping(ctx: Ctx, time: number): void {
-    const breath = this.calm ? 0 : Math.sin(time * 1.6) * 0.15;
-    disc(ctx, 0, -1.4, 3.4, 1.9 + breath, FUR);
-    stripes(ctx, -1.5, -3.2 - breath);
-    tail(ctx, -2.8, -0.9, 0.8, 0.3);
-    head(ctx, 2.2, -1.7, false);
-  }
-}
-
-function tail(ctx: Ctx, fromX: number, fromY: number, toX: number, toY: number): void {
-  ctx.strokeStyle = STRIPE;
-  ctx.lineWidth = 0.95;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(fromX, fromY);
-  ctx.quadraticCurveTo(toX, fromY + 0.4, toX, toY);
-  ctx.stroke();
-}
-
-function stripes(ctx: Ctx, x: number, y: number): void {
-  for (let i = 0; i < 3; i++) box(ctx, x + i * 1.1, y, 0.5, 1.4, 0.25, STRIPE);
-}
-
-function head(ctx: Ctx, x: number, y: number, awake: boolean): void {
-  for (const d of [-1, 1]) {
-    ctx.fillStyle = STRIPE;
-    ctx.beginPath();
-    ctx.moveTo(x + d * 1.9, y - 0.4);
-    ctx.lineTo(x + d * 1.6, y - 2.7);
-    ctx.lineTo(x + d * 0.3, y - 1.5);
-    ctx.fill();
-  }
-  disc(ctx, x, y, 2, 1.75, FUR);
-  disc(ctx, x + 0.3, y + 0.7, 1.05, 0.75, CREAM);
-  for (const d of [-0.75, 0.95]) {
-    if (awake) disc(ctx, x + d, y - 0.1, 0.27, 0.4, INK);
-    else box(ctx, x + d - 0.4, y, 0.8, 0.25, 0.1, INK);
-  }
-  disc(ctx, x + 0.25, y + 0.5, 0.25, 0.18, '#d8707c');
 }

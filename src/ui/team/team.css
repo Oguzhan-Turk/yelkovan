@@ -1,0 +1,1897 @@
+/* Team nights. Loaded with the mode; everything here is on top of ../styles.css. */
+
+.loading {
+  padding: 30vh 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* --- At the door ----------------------------------------------------------- */
+
+/*
+ * The night outside, somebody on the roof, and the sign of the house. Upright, the picture is a
+ * strip at the top and the form stands on the roof; otherwise it fills the window and the form
+ * stands next to whoever is waiting out there.
+ */
+.join {
+  --sky: clamp(148px, calc(100dvh - 545px), 330px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: calc(var(--sky) - 22px) auto;
+  justify-items: center;
+  align-content: start;
+  min-height: 100%;
+  padding: 0 max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: linear-gradient(#5d6b93 0, #39456a 90px, #141c33 340px) 0 var(--sky) / 100% calc(100% - var(--sky)) no-repeat #0a0f24;
+}
+
+.join__night {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  width: 100%;
+  height: var(--sky);
+  object-fit: cover;
+  object-position: 14% 100%;
+}
+
+.join > .join__sign {
+  position: relative;
+  top: auto;
+  left: auto;
+  z-index: auto;
+  align-self: start;
+  margin-top: calc(env(safe-area-inset-top) + 14px);
+  padding: 7px 22px 9px;
+  translate: none;
+}
+
+.join__sign h1 {
+  font: 800 clamp(20px, 6vw, 25px) / 1.15 var(--display);
+  color: #fff;
+  text-wrap: balance;
+  outline: none;
+}
+
+.join__form {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 500px);
+}
+
+.join__about {
+  font: 600 1rem/1.35 var(--display);
+  color: #dbe3f2;
+  text-wrap: pretty;
+}
+
+.join__name {
+  display: grid;
+  gap: 6px;
+}
+
+.join__name label {
+  font: 800 1rem/1.2 var(--display);
+}
+
+.join__name .field {
+  min-height: 52px;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: #0b111d;
+  box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.5);
+  font: 700 1.1rem/1.2 var(--display);
+}
+
+.join__name .field::placeholder {
+  color: #93a1ba;
+}
+
+.join__cta {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.join__cta .gbtn--big {
+  flex: 1;
+}
+
+.join__cta .gbtn--quiet {
+  max-width: 45%;
+  color: #dbe3f2;
+  text-wrap: balance;
+}
+
+@media (max-width: 699px) and (max-height: 700px) and (orientation: portrait) {
+  .join {
+    --sky: 148px;
+  }
+  .join__form {
+    gap: 11px;
+    padding: 12px 14px;
+  }
+  .join .closet-door__portrait {
+    width: 58px;
+    height: 58px;
+  }
+}
+
+@media (max-width: 374px) {
+  .join__cta .gbtn--big {
+    flex: 1 0 auto;
+    padding-inline: 0.8em;
+    white-space: nowrap;
+  }
+  .join__cta .gbtn--quiet {
+    padding-inline: 0.7em;
+    font-size: 0.95rem;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) {
+  .join {
+    --sky: 40dvh;
+  }
+  .join__sign h1 {
+    font-size: 36px;
+  }
+}
+
+@media (orientation: landscape) {
+  .join {
+    grid-template-columns: minmax(0, 1fr) min(500px, 52%);
+    grid-template-rows: auto;
+    gap: 24px;
+    align-content: center;
+    padding-block: 16px 24px;
+    padding-right: max(5vw, env(safe-area-inset-right));
+    background: #0a0f24;
+  }
+  .join__night {
+    position: fixed;
+    inset: 0;
+    height: 100%;
+  }
+  .join > .join__sign {
+    position: fixed;
+    top: 0;
+    left: calc((100vw - min(500px, 52vw) - 5vw) / 2);
+    max-width: calc(100vw - min(500px, 52vw) - 5vw - 32px);
+    translate: -50% 0;
+  }
+  .join__sign h1 {
+    font-size: clamp(20px, 3.1vw, 40px);
+  }
+  .join__form {
+    grid-column: 2;
+    width: 100%;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .join__form {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .join .closet-door__portrait {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* --- Rooms to walk around in ------------------------------------------------ */
+
+.team {
+  height: 100%;
+  display: grid;
+  gap: 6px 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.team [hidden] {
+  display: none;
+}
+
+.team > .hud {
+  grid-area: hud;
+}
+
+.team > .team-crew,
+.team > .task {
+  grid-area: info;
+}
+
+.team > .room {
+  grid-area: room;
+  position: relative;
+}
+
+.team > .signals {
+  grid-area: signals;
+}
+
+.team > .team-console {
+  grid-area: console;
+}
+
+.gbtn.team-leave {
+  /* As flat as the row allows; the finger gets more than the eye sees. */
+  --depth: 3px;
+  z-index: 1;
+  flex: none;
+  align-self: center;
+  min-height: 34px;
+  margin-block: -5px -2px;
+  padding: 0 11px;
+  border-radius: 11px;
+  color: #dbe3f2;
+  font-size: 14px;
+}
+
+.team-leave::after {
+  content: '';
+  position: absolute;
+  width: max(100%, 44px);
+  height: 46px;
+}
+
+.hud.is-quiet .hud__meter,
+.hud.is-quiet .hud__score {
+  display: none;
+}
+
+/* Next to the elevator, while an alarm in reach has the number keys. */
+.team .lift-call {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+:is(.team-guests, .team-finish) .icon {
+  display: none;
+}
+
+/* What happened just now, on the picture: it is where everybody looks. */
+.team .log {
+  position: absolute;
+  /* play-view.ts lifts it to the edge of the picture. */
+  inset: auto 6px 6px;
+  width: fit-content;
+  max-width: calc(100% - 12px);
+  margin-inline: auto;
+  padding: 3px 11px;
+  border-radius: 13px;
+  background: rgb(10 14 24 / 0.86);
+  color: var(--muted);
+  font: 600 13px/20px var(--sans);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+.team .log[data-tone='good'] {
+  color: var(--green);
+}
+
+.team .log[data-tone='bad'] {
+  color: #ff938d;
+}
+
+.team .log[data-tone='info'] {
+  color: var(--amber);
+}
+
+.team .log:empty {
+  display: none;
+}
+
+/* The clock and a long score need the line; the word gives way to a picture. */
+@media (max-width: 699px) {
+  .gbtn.team-guests,
+  .gbtn.team-finish {
+    width: 40px;
+    padding: 0;
+  }
+  :is(.team-guests, .team-finish) .icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+  :is(.team-guests, .team-finish) span {
+    display: none;
+  }
+  .team .hud {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .team .hud__points {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 374px) {
+  .team .hud__clock {
+    font-size: 21px;
+  }
+  .team .hud__night {
+    margin-right: 5px;
+    font-size: 13px;
+  }
+  .team .hud__score {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 339px) {
+  .team .hud__clock {
+    font-size: 18px;
+  }
+  .team .hud__score {
+    font-size: 15px;
+  }
+  .team .hud__points {
+    gap: 2px;
+  }
+}
+
+/* Crew */
+.team-crew {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.crew {
+  display: contents;
+  list-style: none;
+}
+
+.mate {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 116px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tint) 20%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 45%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.mate__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mate.is-me {
+  background: #fff;
+  color: #0c111c;
+}
+
+.mate.is-out {
+  background: none;
+  color: #b9c4d7;
+}
+
+.team-crew .hud__extras {
+  display: flex;
+  grid-column: auto;
+}
+
+/* The one thing that matters now */
+.task {
+  display: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 2px 11px;
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  background: linear-gradient(#26324a, #182133);
+  box-shadow: 0 3px 0 var(--edge), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  line-height: 1.25;
+}
+
+.task.is-shown {
+  display: grid;
+}
+
+.team.has-task > .team-crew {
+  visibility: hidden;
+}
+
+.task[data-tone='alarm'] {
+  border-color: #a63a35;
+  background: linear-gradient(#5a222c, #351824);
+  box-shadow: 0 3px 0 #2a0d12, inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+
+.task[data-tone='go'] {
+  border-color: #7a4f08;
+  background: linear-gradient(#4a3a18, #2a2214);
+  box-shadow: 0 3px 0 #2f1f05, inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+
+.task__text {
+  min-width: 0;
+}
+
+.task strong {
+  display: block;
+  font-family: var(--display);
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task__line {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  color: #d5dcea;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.task__time {
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.task__time:empty {
+  display: none;
+}
+
+.task__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.task__chips {
+  display: flex;
+  list-style: none;
+}
+
+.task__chips:empty {
+  display: none;
+}
+
+.task__time:not(:empty) + .task__chips .surprise-chip span {
+  /* The clock is counting: the picture of it has to do */
+  display: none;
+}
+
+.task__slots {
+  display: flex;
+  gap: 5px;
+  list-style: none;
+}
+
+.task__slots:empty {
+  display: none;
+}
+
+.task__slots:not(:empty) {
+  grid-column: 1 / -1;
+}
+
+/* What to do comes before what kind of night it is */
+@media (max-width: 699px) {
+  .task:has(.surprise-chip) strong {
+    font-size: 13.5px;
+  }
+  .task__chips .surprise-chip {
+    height: 22px;
+    padding: 0 6px 0 4px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 374px) {
+  .task__chips .surprise-chip span {
+    display: none;
+  }
+}
+
+/* Little room, and places to fill as well: what to do stays, what it is called goes. The picture says that already. */
+@media (max-width: 699px), (max-height: 500px) {
+  .task:has(.slot) strong {
+    display: none;
+  }
+  .task:has(.slot) .slot {
+    padding-block: 0;
+    font-size: 12px;
+  }
+  .task:has(.slot) .task__line {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+}
+
+.slot {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 1px 8px 1px 6px;
+  border: 1px dashed #ffc861;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot__mark {
+  margin-right: 4px;
+}
+
+.slot b {
+  margin-left: 5px;
+  color: #a8f5d2;
+}
+
+.slot.is-done {
+  border: 1px solid #45d69a;
+  background: #123c30;
+}
+
+/* Signals: four round keys that sink */
+.signals {
+  --cap: 38px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  border-radius: 24px;
+  background: #0e1522;
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.55);
+}
+
+.signal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+}
+
+.signal::after {
+  /* A full finger, also where the row is lower */
+  content: '';
+  position: absolute;
+  top: calc(50% - 22px);
+  width: 100%;
+  height: 44px;
+}
+
+.signal__cap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--cap);
+  height: var(--cap);
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 25%, #4a5b80, #26334e 70%);
+  box-shadow: 0 4px 0 var(--edge), 0 8px 12px rgb(0 0 0 / 0.35), inset 0 2px 0 rgb(255 255 255 / 0.2);
+  font-size: calc(var(--cap) * 0.5);
+  line-height: 1;
+  transform: translateY(-2px);
+  transition: transform 70ms ease-out, box-shadow 70ms ease-out;
+}
+
+.signal:is(:active, .is-down) .signal__cap {
+  background: radial-gradient(circle at 40% 25%, #5c4a20, #3a2d12 70%);
+  box-shadow: 0 1px 0 var(--edge), inset 0 2px 0 rgb(255 255 255 / 0.1);
+  transform: translateY(1px);
+}
+
+@media (hover: hover) {
+  .signal:hover .signal__cap {
+    filter: brightness(1.15);
+  }
+}
+
+.signal:focus-visible {
+  outline: 0;
+}
+
+.signal:focus-visible .signal__cap {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.signal .key {
+  position: absolute;
+  right: -13px;
+  bottom: -5px;
+  min-width: 21px;
+  height: 21px;
+  border: 2px solid var(--edge);
+  background: #1a2334;
+  color: #dbe3f2;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.team-console {
+  display: grid;
+  min-width: 0;
+}
+
+.geared {
+  white-space: nowrap;
+}
+
+/* Behind the name of a co-worker, as large as the letters and in their colour */
+.gear {
+  display: inline-block;
+  flex: none;
+  width: 0.92em;
+  height: 0.92em;
+  margin-left: 0.28em;
+  vertical-align: -0.1em;
+  opacity: 0.78;
+}
+
+.gear__wheel {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+
+.guests {
+  display: grid;
+  gap: 7px;
+  max-height: 55dvh;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.guests li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 6px 7px 12px;
+  border: 2px solid var(--edge);
+  border-left: 7px solid var(--tint);
+  border-radius: 12px;
+  background: linear-gradient(#26324a, #1c263a);
+}
+
+.guests__name {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.guests__name:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* The card of somebody in the building */
+.person-card {
+  border-top: 9px solid var(--tint);
+}
+
+.person-card__who {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.person-card__figure {
+  width: 132px;
+  height: 132px;
+  border: 2px solid var(--edge);
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 45%, #3a4a76, #121a30);
+}
+
+.sheet__body .person-card__title {
+  margin-top: 6px;
+  color: #ffd98a;
+  font: 700 1.05rem/1.3 var(--display);
+}
+
+.guests strong {
+  font: 800 1rem/1.25 var(--display);
+}
+
+.guests small {
+  margin-left: 8px;
+  color: #c9d3e4;
+}
+
+/* --- Cats ------------------------------------------------------------------------ */
+
+.team.is-cat > .signals {
+  display: none;
+}
+
+.team.is-cat .team-console {
+  display: block;
+}
+
+.cat {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+}
+
+/* The buttons in an elevator: the one that is lit is where we are */
+.cat__floors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.cat .gbtn {
+  --depth: 4px;
+  min-height: 46px;
+  padding-inline: 0.5em;
+}
+
+.cat .cat__floor {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 0;
+  padding-block: 3px;
+  --face: color-mix(in srgb, var(--tint) 22%, #1d2739);
+  line-height: 1.2;
+}
+
+.cat__floor small {
+  font: 600 0.8rem/1.2 var(--sans);
+  color: #dbe3f2;
+}
+
+.cat .cat__floor[aria-pressed='true'] {
+  --face: var(--tint);
+  --label: #0c111c;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--rim), 0 0 16px color-mix(in srgb, var(--tint) 55%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+.cat__floor[aria-pressed='true'] small {
+  color: #0c111c;
+}
+
+.cat .gbtn .key {
+  border-color: rgb(7 11 19 / 0.6);
+  background: rgb(7 11 19 / 0.5);
+  color: #fff;
+}
+
+.cat__floor .key {
+  position: absolute;
+  top: calc(50% - 12px);
+  right: 7px;
+}
+
+@media (hover: hover) and (min-width: 700px) {
+  .cat .cat__floor {
+    padding-right: 34px;
+  }
+}
+
+.cat__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.cat .cat__row [aria-pressed='true'] {
+  --face: #5c4a20;
+  --label: #ffe0a3;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--rim), inset 0 0 0 2px var(--amber);
+}
+
+/* For sharing the screen: the picture, the building, one sentence. */
+.caption-bar {
+  grid-area: caption;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 8px 16px;
+}
+
+.caption__live {
+  flex: none;
+  padding: 2px 9px;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+  background: #cf362f;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+  font: 800 13px/1.5 var(--display);
+  letter-spacing: 0.08em;
+}
+
+.caption__clock {
+  flex: none;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.caption {
+  flex: 1;
+  font: 800 clamp(16px, 2.2vw, 24px) / 1.3 var(--display);
+  text-wrap: balance;
+}
+
+.caption__end {
+  flex: none;
+}
+
+@media (max-width: 699px) {
+  .caption-bar {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 6px 12px 7px;
+  }
+  .caption {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .caption__end {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 374px) {
+  .caption__end {
+    padding-inline: 0.6em;
+    font-size: 0.88rem;
+  }
+}
+
+/* --- Wide windows ------------------------------------------------------------------ */
+
+@media (min-width: 700px) and (min-height: 501px) {
+  .team {
+    max-width: 1320px;
+    gap: 12px 18px;
+    padding: 16px 20px 20px;
+  }
+  .team > .hud {
+    grid-template-columns: auto 1fr 1fr auto;
+    gap: 6px 28px;
+    align-items: center;
+  }
+  .team .hud__points {
+    grid-column: 4;
+    align-items: center;
+    gap: 14px;
+  }
+  .team .mute {
+    margin: 0;
+  }
+  .gbtn.team-leave {
+    min-height: 40px;
+    margin-block: 0;
+    padding-inline: 14px;
+    font-size: 15px;
+  }
+  .team .signals {
+    --cap: 48px;
+  }
+  .team .hud__clock {
+    font-size: 36px;
+  }
+  .team .hud__score {
+    font-size: 26px;
+  }
+  .team .log {
+    font-size: 15px;
+  }
+  .team > .room {
+    place-items: center;
+  }
+  .task {
+    padding: 10px 14px;
+  }
+  .task strong {
+    font-size: 17px;
+    white-space: normal;
+  }
+  .task__line {
+    font-size: 14px;
+    -webkit-line-clamp: 2;
+  }
+  .task__time {
+    font-size: 34px;
+  }
+  .task__slots {
+    flex-wrap: wrap;
+  }
+  .team-console {
+    align-content: start;
+    gap: 12px;
+  }
+}
+
+/*
+ * Tablets held upright: the picture in the middle of the screen, as large as the rest allows,
+ * the building and the signals beside it, and under it everything there is to read and press.
+ */
+@media (min-width: 700px) and (min-height: 501px) and (orientation: portrait) {
+  .team {
+    --beside: 78px;
+    gap: 12px;
+  }
+  .team > .hud {
+    column-gap: 16px;
+  }
+  .team .hud__label {
+    white-space: nowrap;
+  }
+  .team .signals {
+    --cap: 64px;
+    grid-template-columns: 1fr;
+    align-content: space-evenly;
+    gap: 10px;
+  }
+  .team .signal {
+    min-height: 84px;
+  }
+  .team-console {
+    align-content: stretch;
+  }
+
+  .cat__floors {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+}
+
+/* Tablets on their side: the picture is as high as its column is wide, so the columns next to it give way. */
+@media (min-width: 700px) and (max-width: 1179px) and (min-height: 700px) and (orientation: landscape) {
+  .team {
+    column-gap: 14px;
+  }
+  .team .signals {
+    --cap: 42px;
+  }
+}
+
+/* --- Short phones: every line gives a little, so the room stays large enough ------------ */
+
+@media (max-width: 699px) and (max-height: 700px) and (orientation: portrait) {
+  .team {
+    gap: 5px 8px;
+  }
+}
+
+/* A cat has more buttons than room: they scroll, the picture stays. */
+@media (max-width: 699px) and (max-height: 760px) and (orientation: portrait) {
+  .team.is-cat:not([data-stage='lobby'], [data-stage='draw']) .team-console {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* --- Phones on their side ------------------------------------------------------------ */
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .team {
+    gap: 5px 10px;
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .team .signals {
+    --cap: 34px;
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .team .hud__clock {
+    font-size: 19px;
+  }
+  .team .hud__score {
+    font-size: 15px;
+  }
+  .gbtn.team-leave {
+    padding-inline: 8px;
+  }
+
+  .task strong {
+    font-size: 13.5px;
+  }
+  .task:has(.slot) .task__line {
+    font-size: 12.5px;
+    -webkit-line-clamp: 3;
+  }
+  .team.is-cat .team-console {
+    overflow-y: auto;
+  }
+  .caption-bar {
+    flex-wrap: nowrap;
+    padding-block: 2px 4px;
+  }
+  .caption {
+    order: 0;
+    flex-basis: 0;
+  }
+}
+
+@media (max-height: 345px) and (orientation: landscape) {
+  .team {
+    gap: 4px 10px;
+    padding-block: 5px max(5px, env(safe-area-inset-bottom));
+  }
+  .team-console {
+    gap: 4px;
+  }
+  .team .hud__night {
+    margin-right: 4px;
+    font-size: 12px;
+  }
+  .team .hud__clock {
+    font-size: 17px;
+  }
+  .team .hud__points {
+    gap: 2px;
+  }
+  .team .team-guests {
+    width: 30px;
+  }
+  .task strong {
+    font-size: 12.5px;
+  }
+}
+
+/* --- Mornings and the roof ------------------------------------------------------------ */
+
+.dawn {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.building {
+  height: 42dvh;
+  min-height: 260px;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px var(--edge), 0 6px 0 2px var(--edge);
+}
+
+.building__canvas,
+.flag-roof__canvas,
+.roof__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The night gives way to the photo: it comes up out of the dark, and what is written beside it follows. */
+@media (prefers-reduced-motion: no-preference) {
+  .dawn--end .roof {
+    animation: photo-comes 0.7s ease-out both;
+  }
+
+  .dawn--end .dawn__side {
+    animation: photo-comes 0.5s 0.35s ease-out both;
+  }
+
+  @keyframes photo-comes {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+    }
+  }
+}
+
+.roof {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--edge), 0 6px 0 2px var(--edge);
+}
+
+.dawn__side {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+
+.dawn__head {
+  display: grid;
+  gap: 10px;
+}
+
+.dawn h1 {
+  font: 800 clamp(26px, 7cqi, 38px) / 1.1 var(--display);
+  color: #fff;
+  outline: none;
+}
+
+.dawn__lead {
+  font: 600 1rem/1.35 var(--display);
+  color: #dbe3f2;
+  text-wrap: pretty;
+}
+
+.dawn__news strong {
+  display: block;
+  font-size: 1.15em;
+}
+
+.dawn__lead .num {
+  color: #fff;
+}
+
+/* The time that is left, burning down */
+.countdown {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 14px;
+  padding-top: 4px;
+}
+
+.countdown__number {
+  grid-row: 1 / span 2;
+  min-width: 1.6em;
+  padding: 3px 6px;
+  border: 2px solid var(--edge);
+  border-radius: 10px;
+  background: #0a101c;
+  box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.6);
+  font-size: 28px;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--amber);
+}
+
+.countdown__what {
+  font: 800 1rem/1.2 var(--display);
+}
+
+.countdown__burn {
+  position: relative;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid var(--edge);
+  border-radius: 99px;
+  background: #0a101c;
+}
+
+.countdown__left {
+  position: absolute;
+  inset: 0;
+  width: calc(var(--left, 1) * 100%);
+  border-radius: 99px;
+  background: linear-gradient(90deg, #a8590f, #f5b83d 70%, #ffe3a0);
+}
+
+.countdown__spark {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--left, 1) * 100%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 22%, #ffd27a 45%, rgb(255 150 40 / 0) 72%);
+  box-shadow: 0 0 14px 4px rgb(255 160 50 / 0.65);
+  translate: -50% -50%;
+  animation: glimmer 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes glimmer {
+  to {
+    scale: 0.72;
+    opacity: 0.8;
+  }
+}
+
+@media (max-width: 599px) and (orientation: portrait) {
+  .dawn {
+    gap: 14px;
+  }
+  .dawn__side {
+    gap: 14px;
+  }
+  .dawn__head {
+    gap: 6px;
+    padding: 10px 14px;
+  }
+}
+
+.standing {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 4px;
+  list-style: none;
+}
+
+.standing__row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px 5px 5px;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: linear-gradient(#26324a, #1c263a);
+  box-shadow: 0 3px 0 var(--edge), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  font-size: 14px;
+}
+
+.standing__row.is-own {
+  border-color: #fff;
+}
+
+.standing__floor {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--tint);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.22);
+  color: #0c111c;
+  font: 800 17px/1 var(--display);
+}
+
+.standing__crew {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.standing__score {
+  min-width: 52px;
+  text-align: right;
+  font-weight: 700;
+}
+
+.standing__row.is-out .standing__meter {
+  color: #c9d3e4;
+}
+
+/* The own night: the title on a plaque of brass, the numbers on counters */
+.own {
+  display: grid;
+  gap: 12px;
+}
+
+.own:empty {
+  display: none;
+}
+
+.own__title {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 12px 26px 14px;
+  border: 2px solid #4d3206;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle, #6d4708 0 2.5px, transparent 3.5px) 5px 5px / 12px 12px no-repeat,
+    radial-gradient(circle, #6d4708 0 2.5px, transparent 3.5px) calc(100% - 5px) 5px / 12px 12px no-repeat,
+    radial-gradient(circle, #6d4708 0 2.5px, transparent 3.5px) 5px calc(100% - 5px) / 12px 12px no-repeat,
+    radial-gradient(circle, #6d4708 0 2.5px, transparent 3.5px) calc(100% - 5px) calc(100% - 5px) / 12px 12px no-repeat,
+    linear-gradient(125deg, #ffe7b0, #f5bf55 42%, #ffdf98 58%, #dba03a);
+  box-shadow: 0 4px 0 #4d3206, inset 0 2px 0 rgb(255 255 255 / 0.5);
+  color: #2a1a03;
+  text-align: center;
+}
+
+.own__title span {
+  font: 700 0.84rem/1.2 var(--display);
+}
+
+.own__title strong {
+  font: 800 1.7rem/1.15 var(--display);
+}
+
+.own__title em {
+  font: 600 0.95rem/1.3 var(--display);
+}
+
+.own__stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.own__blind {
+  font: 600 0.92rem/1.4 var(--display);
+  text-align: center;
+  color: #dbe3f2;
+}
+
+.own__stat {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+
+.own__stat dt {
+  order: 1;
+  font: 600 0.75rem/1.2 var(--display);
+  color: #dbe3f2;
+}
+
+.own__stat dd {
+  padding: 6px 2px;
+  border: 2px solid var(--edge);
+  border-radius: 10px;
+  background: #0a101c;
+  box-shadow: inset 0 3px 5px rgb(0 0 0 / 0.6);
+  color: #ffcf6b;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+@container (max-width: 400px) {
+  .own__stats {
+    gap: 5px;
+  }
+  .own__stat dt {
+    font-size: 0.7rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+@container (max-width: 300px) {
+  .standing__row {
+    gap: 7px;
+    padding-right: 8px;
+    font-size: 13px;
+  }
+  .own__stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.roof__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.roof__cta .gbtn {
+  flex: 1 1 140px;
+}
+
+.roof__cta .gbtn--big {
+  flex-basis: 170px;
+  padding-inline: 0.6em;
+}
+
+.roof__cta .gbtn--big.roof__down {
+  flex-basis: 220px;
+}
+
+/* The lift of the waiting room, its doors a little apart */
+.lift-mark {
+  --gap: 2px;
+  flex: none;
+  width: 28px;
+  height: 34px;
+  border: 3px solid #3d7fd0;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  background:
+    linear-gradient(#e9eef6, #aeb9cc) 0 0 / calc(50% - var(--gap)) 100% no-repeat,
+    linear-gradient(#e9eef6, #aeb9cc) 100% 0 / calc(50% - var(--gap)) 100% no-repeat,
+    #fff1b8;
+  box-shadow: 0 3px 0 #5a3a10, 0 -4px 0 -1px #5a3a10;
+  transition: background-size 0.25s;
+}
+
+.gbtn:hover > .lift-mark,
+.gbtn:focus-visible > .lift-mark {
+  background-size: 14% 100%, 14% 100%, auto;
+}
+
+.gbtn:not(.gbtn--big) > .lift-mark {
+  width: 20px;
+  height: 24px;
+}
+
+.roof__cta .gbtn--quiet {
+  color: #dbe3f2;
+}
+
+.roof__cta .slip {
+  flex: 1 1 100%;
+}
+
+.dawn__side > .sheet__status:empty {
+  display: none;
+}
+
+/* As wide as a tablet: the plaque and the counters side by side */
+@container (min-width: 620px) {
+  .own {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: center;
+    gap: 18px;
+  }
+}
+
+@media (min-width: 860px) {
+  .dawn {
+    height: 100%;
+    max-width: 1320px;
+    align-content: stretch;
+    grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .dawn__side {
+    overflow-y: auto;
+    padding: 2px 4px 10px 2px;
+  }
+  .dawn--end {
+    grid-template-columns: minmax(0, 1.7fr) minmax(330px, 1fr);
+  }
+  /* Titles and numbers move together before a floor has to go below the edge */
+  @media (max-height: 1000px) {
+    .dawn--end .dawn__side {
+      gap: 8px;
+    }
+    .dawn--end .dawn__head {
+      gap: 6px;
+      padding: 9px 15px;
+    }
+    .dawn--end .own {
+      gap: 7px;
+    }
+    .dawn--end .own__title {
+      padding: 5px 26px 7px;
+    }
+    .dawn--end .own__title strong {
+      font-size: 1.35rem;
+    }
+    .dawn--end .standing {
+      gap: 5px;
+    }
+    .dawn--end .standing__row {
+      padding-block: 2px;
+    }
+    .dawn--end h1 {
+      font-size: 1.6rem;
+    }
+  }
+  @media (max-height: 780px) {
+    .dawn__side {
+      gap: 10px;
+    }
+    .dawn__head {
+      gap: 8px;
+      padding: 10px 16px;
+    }
+  }
+  .dawn--end .roof {
+    align-self: center;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .dawn {
+    height: 100%;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .dawn__side {
+    gap: 12px;
+    overflow-y: auto;
+    padding: 2px 4px 10px 2px;
+  }
+  .dawn__head {
+    padding: 10px 12px;
+  }
+}
+
+/* Paper is brighter than any window: near the building it lies in the shade */
+.dawn:not(.dawn--end) :is(.dawn__news, .ticket) {
+  filter: brightness(0.72);
+}
+
+/* A morning has the whole window for its building, as the night had: the words stand next to it, the numbers under it. */
+@media (min-width: 860px), (max-height: 500px) and (orientation: landscape) {
+  .dawn:not(.dawn--end) {
+    position: relative;
+    isolation: isolate;
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .dawn > .building {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    height: auto;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .dawn:not(.dawn--end) > .dawn__side {
+    grid-area: 1 / 2 / 3 / 3;
+    align-content: end;
+  }
+  .dawn > .dawn__numbers {
+    grid-area: 2 / 1 / 3 / 2;
+    justify-self: center;
+    width: min(100%, 700px);
+  }
+  .dawn__numbers > .standing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .dawn > .dawn__numbers {
+    display: none;
+  }
+}
+
+/* --- The line is down --------------------------------------------------------------- */
+
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(8 11 20 / 0.72);
+}
+
+.cover[hidden] {
+  display: none;
+}
+
+.cover__card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(100%, 420px);
+  padding: 24px 24px 28px;
+  text-align: center;
+}
+
+.cover__card h2 {
+  outline: none;
+}
+
+.cover__card p {
+  color: #d5dcea;
+  text-wrap: balance;
+}
+
+.cover__cup {
+  font-size: 36px;
+  animation: cup 2.4s ease-in-out infinite;
+}
+
+.cover[data-state='gone'] .cover__cup {
+  animation: none;
+}
+
+@keyframes cup {
+  50% {
+    transform: translateY(-5px) rotate(-6deg);
+  }
+}
+
+.cover__cta {
+  display: grid;
+  gap: 13px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.cover__cta:empty {
+  display: none;
+}
+
+.toasts {
+  position: fixed;
+  inset: auto 0 max(16px, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+/* In the lobby the foot of the picture has something to say, and the start is at the foot of the window. */
+.team[data-stage='draw'] ~ .toasts {
+  inset: max(58px, calc(env(safe-area-inset-top) + 50px)) 0 auto;
+}
+
+.toast {
+  max-width: 480px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover__cup,
+  .countdown__spark {
+    animation: none;
+  }
+  .signal__cap {
+    transition: none;
+  }
+}
+
+/* A phone on its side has no room for the score next to the clock; every morning shows it. */
+@media (max-height: 500px) and (max-width: 799px) and (orientation: landscape) {
+  .team .hud__score {
+    display: none;
+  }
+}
+
+/* With both buttons next to the clock there is none for the number of the night either; the picture has announced it. */
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  .team[data-stage='night'] .hud:has(.team-guests:not([hidden])) .hud__night {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* --- The hidden cat ------------------------------------------------------------------- */
+
+/* Three pranks to do, over the device of the one who is the cat */
+.pranks {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 7px;
+  padding: 6px 8px 7px;
+  border: 2px solid var(--edge);
+  border-radius: 13px;
+  background: linear-gradient(#5a3413, #3c220d);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+
+.pranks__head {
+  font: 800 13px/1.1 var(--display);
+  color: #ffd79a;
+}
+
+.pranks.is-holding .pranks__head {
+  color: #fff;
+}
+
+.pranks ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+}
+
+.pranks__item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: #f7e3c6;
+  font: 700 12.5px/1.1 var(--display);
+}
+
+/* A ring that fills up while the cat stands still, and a tick once that has worked */
+.pranks__ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #1c0f05;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2a1708 48%, transparent 50%), conic-gradient(#ffb347 calc(var(--hold, 0) * 1turn), #6b4522 0);
+}
+
+.pranks__item:not(.is-now) .pranks__ring {
+  --hold: 0 !important;
+}
+
+.pranks__item.is-done .pranks__ring {
+  background: var(--green);
+}
+
+.pranks__item.is-done .pranks__ring::before {
+  content: '✓';
+  color: #06301f;
+  font: 800 13px/1 var(--display);
+}
+
+.pranks__item.is-done {
+  opacity: 0.75;
+}
+
+.pranks__item.is-now {
+  color: #fff;
+}
+
+/* What came of it: one line, a breath, another line, and then the hood comes down */
+.verdict[data-tone='good'] {
+  --plate-top: #1b5a45;
+  --plate-bottom: #113828;
+}
+
+.verdict[data-tone='bad'] {
+  --plate-top: #5c2430;
+  --plate-bottom: #38141d;
+}
+
+.verdict__words {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.verdict__line {
+  font: 800 1.3rem/1.2 var(--display);
+  color: #fff;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.verdict__undecided {
+  font: 800 0.95rem/1.2 var(--display);
+  color: #ffcf6b;
+}
+
+.verdict__then {
+  font: 700 1.05rem/1.3 var(--display);
+  color: #e6ecf7;
+}
+
+.verdict__resident {
+  font: 700 0.98rem/1.3 var(--display);
+  color: #ffd79a;
+}
+
+:is(.verdict__then, .verdict__resident):not(.is-said) {
+  visibility: hidden;
+}
+
+.verdict__gains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+:is(.verdict__then, .verdict__resident).is-said {
+  visibility: visible;
+  animation: said 0.35s ease-out;
+}
+
+@keyframes said {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.verdict__worth {
+  padding: 3px 9px;
+  border: 2px solid var(--edge);
+  border-radius: 9px;
+  background: #0a101c;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.verdict__tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  list-style: none;
+  font: 600 0.88rem/1.3 var(--display);
+  color: #cfd8e8;
+}
+
+.verdict__tally b {
+  color: #fff;
+}
+
+.countdown.is-paused {
+  display: none;
+}
+
+@media (min-width: 700px) and (min-height: 501px) {
+  .pranks {
+    margin-bottom: 0;
+    padding: 9px 12px 10px;
+  }
+  .pranks__head {
+    font-size: 15px;
+  }
+  .pranks__item {
+    font-size: 13.5px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .pranks {
+    margin-bottom: 4px;
+    padding: 3px 8px 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.verdict__then, .verdict__resident).is-said {
+    animation: none;
+  }
+}
+
+/* The guests of the night: one line each, and a dot that says how it went */
+.visits h2 {
+  margin-bottom: 6px;
+  font: 800 1rem/1.2 var(--display);
+}
+
+.visits ul {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+}
+
+.visits li {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  font: 600 0.92rem/1.3 var(--display);
+  color: #dbe3f2;
+}
+
+.visits li::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #8d9cc0;
+}
+
+.visits li[data-tone='good']::before {
+  background: #45d69a;
+}
+
+.visits li[data-tone='bad']::before {
+  background: #ff8a5c;
+}

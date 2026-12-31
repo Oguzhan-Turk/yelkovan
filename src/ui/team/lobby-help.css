@@ -1,0 +1,153 @@
+/* The room explains itself: everything is dark but what there is to press (lobby-help.ts). */
+.room-guide {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.room-help {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  color: #f4f6fc;
+  pointer-events: none;
+  outline: none;
+}
+
+.room-help :is(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-help__dark {
+  position: absolute;
+  top: -8cqw;
+  left: 0;
+  width: 100cqw;
+  height: 108cqw;
+}
+
+.room-help__sign {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 2px 8px 3px;
+  border-radius: 5px;
+  /* Names, not keys: those are yellow all over */
+  background: #0a0f20;
+  color: #ffcf6b;
+  font-size: clamp(12.5px, 2.4cqw, 19px);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.room-help__sign small {
+  display: block;
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+/* Meanwhile the keys around it step back, all but the one that has opened it */
+.team:has(.room-help) :is(.lift-tab, .lobby-corner > :not([aria-expanded='true'])) {
+  opacity: 0.18;
+}
+
+.room-help__night {
+  position: absolute;
+  top: 45%;
+  left: 3%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3cqw;
+  width: 94%;
+}
+
+.room-help__night > li {
+  container-type: inline-size;
+}
+
+.room-help__night > li > p {
+  margin-top: 7px;
+  font-size: clamp(13px, 7.6cqw, 20px);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.room-help__picture {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 60 / 48;
+  border: 2px solid #f4f6fc;
+  border-radius: 10px;
+}
+
+.room-help__words {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7cqw 4cqw 6cqw;
+  background: #131a30;
+  font-size: 10.6cqw;
+  line-height: 1.15;
+}
+
+.room-help__words .room-help__say {
+  padding: 1.5cqw 5cqw 2cqw;
+  border-radius: 5cqw;
+  background: #e9ecf8;
+  color: #39415f;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.room-help__words p {
+  font-weight: 700;
+}
+
+.room-help__words mark {
+  border-radius: 1cqw;
+  background: #ffcf6b;
+  color: #1b1530;
+}
+
+.room-help__keys {
+  display: flex;
+  gap: 3cqw;
+}
+
+.room-help__keys span {
+  display: grid;
+  place-items: center;
+  width: 17cqw;
+  aspect-ratio: 1;
+  border-radius: 4cqw;
+  background: #2a3458;
+}
+
+.room-help__keys .is-right {
+  background: #ffcf6b;
+  color: #1b1530;
+}
+
+.room-help__keys .icon {
+  width: 11cqw;
+  height: 11cqw;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-help {
+    animation: room-help-comes 0.25s ease-out both;
+  }
+
+  @keyframes room-help-comes {
+    from {
+      opacity: 0;
+    }
+  }
+}

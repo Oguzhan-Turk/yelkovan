@@ -24,13 +24,22 @@ export function setText(el: HTMLElement, text: string): void {
  * Runs `action` as soon as a finger or the mouse button goes down. Browsers send no
  * click for a second finger, so waiting for one would lose taps made while another
  * finger holds the floor. Keyboard and assistive technology still arrive as clicks.
+ *
+ * A pressed element does not keep the focus: with the next key of the keyboard, a step to
+ * the left, the browser would draw a ring around it, and that looks like a hint.
  */
 export function onPress(el: HTMLElement, action: () => void): void {
   let pressed = false;
+  /** The focus that comes next may only be the echo of a press. */
+  let byHand = false;
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    pressed = true;
+    pressed = byHand = true;
     action();
+  });
+  el.addEventListener('focus', () => {
+    if (byHand && !el.matches(':focus-visible')) el.blur();
+    byHand = false;
   });
   el.addEventListener('click', (e) => {
     // Keyboard clicks have detail 0; any other click right after a press is its echo.

@@ -1,30 +1,39 @@
-import { parseProfile, serializeProfile, type Profile } from '../meta/profile';
+import { isFromNewerVersion, parseProfile, serializeProfile, type Profile } from '../meta/profile';
 
-const PROFILE_KEY = 'nobetci.profile';
-/** Phase 2 keys. Left in place, so going back to the older version loses nothing. */
-const PHASE2 = { best: 'nobetci.ofis.best', role: 'nobetci.ofis.role' } as const;
+const PROFILE_KEY = 'nobetci.v4';
+/** Phase 3 wrote here, and a cached tab of it still may. Read once to carry over, never written. */
+const OLD_KEY = 'nobetci.profile';
 
 export interface ProfileStore {
   /** The profile as it is right now, including what other tabs have written. */
   load(): Profile;
   /** Changes the current profile, never an older copy, so tabs cannot undo each other. */
   update(change: (current: Profile) => Profile): void;
+  /** A later version of the game has written here. From then on this tab saves nothing. */
+  readonly outdated: boolean;
 }
 
 /**
  * Storage can be blocked or full (private mode, embedded page). From the first failure
- * on the profile lives in memory only, and the game works without being remembered.
+ * on the profile lives in memory only, and the game works without being remembered. The
+ * same goes for a page that is older than what is stored: it must not write over it.
  */
 export function createProfileStore(storage: () => Pick<Storage, 'getItem' | 'setItem'>): ProfileStore {
   let inMemory: Profile | null = null;
+  let outdated = false;
 
   function load(): Profile {
     if (inMemory) return inMemory;
     try {
       const store = storage();
-      return parseProfile(store.getItem(PROFILE_KEY), { best: store.getItem(PHASE2.best), role: store.getItem(PHASE2.role) });
+      const raw = store.getItem(PROFILE_KEY);
+      if (isFromNewerVersion(raw)) {
+        outdated = true;
+        return (inMemory = parseProfile(raw));
+      }
+      return parseProfile(raw ?? store.getItem(OLD_KEY));
     } catch {
-      return (inMemory = parseProfile(null, { best: null, role: null }));
+      return (inMemory = parseProfile(null));
     }
   }
 
@@ -38,6 +47,9 @@ export function createProfileStore(storage: () => Pick<Storage, 'getItem' | 'set
         inMemory = next;
       }
       if (inMemory) inMemory = next;
+    },
+    get outdated() {
+      return outdated;
     },
   };
 }

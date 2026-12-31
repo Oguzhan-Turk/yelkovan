@@ -1,172 +1,289 @@
-import { TEAMS, type Action, type Result, type Run, type Team } from '../engine';
+import type { SettingId } from '../settings';
+import { nightsSurvived, totalOf, type Action, type NightRun, type Series, type Tally } from '../engine';
+
+/** How somebody kept watch: one daily shift, or a whole series. */
+export interface Story {
+  readonly place: SettingId;
+  readonly kind: 'daily' | 'series';
+  /** Series: nights seen through. Daily: 1 for reaching the morning. */
+  readonly survived: number;
+  readonly nightsPlayed: number;
+  /** Got through to the end; a series never does. */
+  readonly won: boolean;
+  /** In-game minutes the last night lasted. */
+  readonly clockMinutes: number;
+  readonly meter: number;
+  readonly tally: Tally;
+  readonly rests: number;
+  readonly chainsSolved: number;
+  readonly chainsFailed: number;
+}
+
+export function storyOfNight(run: NightRun): Story {
+  return {
+    place: 'office',
+    kind: 'daily',
+    survived: run.won ? 1 : 0,
+    nightsPlayed: 1,
+    won: run.won,
+    clockMinutes: run.clockMinutes,
+    meter: run.meter,
+    tally: run.tally,
+    rests: run.rests,
+    chainsSolved: run.chain === 'solved' ? 1 : 0,
+    chainsFailed: run.chain === 'failed' ? 1 : 0,
+  };
+}
+
+export function storyOfSeries(series: Series, place: SettingId): Story {
+  return {
+    place,
+    kind: 'series',
+    survived: nightsSurvived(series),
+    nightsPlayed: series.nights.length,
+    won: false,
+    clockMinutes: series.nights.at(-1)?.clockMinutes ?? 0,
+    meter: series.meter,
+    tally: series.tally,
+    rests: series.rests,
+    chainsSolved: series.chainsSolved,
+    chainsFailed: series.chainsFailed,
+  };
+}
 
 interface TitleRule {
   readonly id: string;
   readonly name: string;
   /** One dry line that explains it. */
   readonly line: string;
-  readonly test: (run: Run) => boolean;
+  /** Other words for it on the island, where the usual ones would make no sense. */
+  readonly tale?: { readonly name: string; readonly line: string };
+  readonly test: (story: Story) => boolean;
 }
 
-const correct = (r: Result): boolean => r.outcome === 'correct';
-const share = (results: readonly Result[], test: (r: Result) => boolean): number =>
-  results.length === 0 ? 0 : results.filter(test).length / results.length;
-const solved = (run: Run): Result[] => run.results.filter(correct);
+const solved = ({ tally }: Story): number => totalOf(tally.solved);
+const missed = ({ tally }: Story): number => totalOf(tally.missed);
+const lasted = (nights: number) => (s: Story): boolean => s.kind === 'series' && s.survived >= nights;
 
 /** Wrong answers where the player chose `action`; enough of them, and most of all wrong answers. */
-function habit(run: Run, action: Action): boolean {
-  const wrong = run.results.filter((r) => r.action !== null && !correct(r));
-  const mine = wrong.filter((r) => r.action === action);
-  return mine.length >= 3 && mine.length > wrong.length / 2;
+function habit({ tally: { misused } }: Story, action: Action): boolean {
+  return misused[action] >= 3 && misused[action] > totalOf(misused) / 2;
 }
 
-const answered = (run: Run, action: Action): Result[] => run.results.filter((r) => r.incident.answer === action);
-const misses = (run: Run): Result[] => run.results.filter((r) => !correct(r));
-/** Most of the trouble came from one team's desk. */
-const beatenBy = (run: Run, team: Team): boolean =>
-  misses(run).length >= 4 && share(misses(run), (r) => r.incident.team === team) >= 0.5;
-const byTeam = (run: Run, own: boolean): Result[] => run.results.filter((r) => (r.incident.team === run.role) === own);
+/** Never missed one kind of alarm, and there were enough of them. */
+const masters = ({ tally }: Story, action: Action): boolean => tally.solved[action] >= 6 && tally.missed[action] === 0;
+
+/** A large part of the trouble came from one station. */
+const beatenAt = (story: Story, station: string): boolean =>
+  missed(story) >= 4 && (story.tally.missedAt[station] ?? 0) >= missed(story) * 0.4;
 
 /** Checked from top to bottom, first match wins: rare and specific before common. */
 const RULES = [
   {
     id: 'sessizde', name: 'Telefonu Sessizde',
     line: 'Alarmlar çaldı. Senden ses çıkmadı.',
-    test: (run) => run.results.length > 0 && run.results.every((r) => r.action === null),
+    tale: { name: 'Telsizi Kapalı', line: 'Herkes seni aradı. Senden ses çıkmadı.' },
+    test: (s) => missed(s) > 0 && solved(s) === 0 && s.tally.unanswered === missed(s),
   },
   {
     id: 'kusursuz', name: 'Şüpheli Derecede Kusursuz',
-    line: 'Tek hata yok. Audit ekibi seninle görüşmek istiyor.',
-    test: (run) => run.won && run.results.every(correct),
+    line: 'Bütün gece tek hata yok. Alarmlar seninle görüşmek istiyor.',
+    test: (s) => s.won && missed(s) === 0,
+  },
+  {
+    id: 'takvim', name: 'Takvimden Düşen',
+    line: 'Yirmi gece oldu. Takvim saymayı bıraktı, sen bırakmadın.',
+    test: lasted(20),
+  },
+  {
+    id: 'demirbas', name: 'Gecenin Demirbaşı',
+    line: 'On beş gece. Gece seni envantere kaydetti.',
+    tale: { name: 'Adanın Demirbaşı', line: 'On beş gece. Martılar artık senden kaçmıyor.' },
+    test: lasted(15),
   },
   {
     id: 'kafeinsiz', name: 'Kafeinsiz Kahraman',
-    line: "Hiç kahve içmeden 08:00. Doktorlar bu kişiden nefret ediyor.",
-    test: (run) => run.won && run.coffees === 0,
+    line: 'Hiç kahve içmeden sabah oldu. Kahve makinesi alındı.',
+    tale: { name: 'Soğuğa Aldırmayan', line: 'Sobanın yanına hiç uğramadın. Soba alındı.' },
+    test: (s) => s.rests === 0 && (s.won || lasted(3)(s)),
   },
   {
     id: 'kahve', name: 'Kahve Bağımlısı',
-    line: 'Uptime kanındaki kafeinle doğru orantılı.',
-    test: (run) => run.coffees >= 8,
+    line: 'Uykusuzluğun kaynağı da çözümü de aynı makine.',
+    tale: { name: 'Demlik Dostu', line: 'Çaydanlık seni ayak sesinden tanıyor.' },
+    test: (s) => s.rests >= 3 && s.rests / s.nightsPlayed >= 2.6,
   },
   {
-    id: 'cambaz', name: 'SLA Cambazı',
-    line: "SLA'ya bir alarm kala teslim ettin. Kimse bilmesin.",
-    test: (run) => run.won && run.uptime < 99_120,
+    id: 'cambaz', name: 'İp Cambazı',
+    line: 'Sınıra bir alarm kala sabah oldu. Kimse bilmesin.',
+    test: (s) => s.won && s.meter < 99_200,
   },
   {
-    id: 'safak', name: 'Şafakta Düşen',
-    line: 'Güneş doğuyordu. Sen de batıyordun.',
-    test: (run) => !run.won && run.clockMinutes >= 450,
-  },
-  {
-    id: 'panik-restart', name: 'Panik Restartçı',
+    id: 'kapat-acci', name: 'Kapat-aççı',
     line: 'Kapatıp açmayı denedin mi? Denedin. Her şeyde.',
-    test: (run) => habit(run, 'restart'),
+    tale: { name: 'Söndür-yakçı', line: 'Söndürüp yakmayı denedin mi? Denedin. Her şeyde.' },
+    test: (s) => habit(s, 'restart'),
   },
   {
     id: 'geri-sarici', name: 'Zaman Yolcusu',
-    line: 'Sorun ne olursa olsun çözüm dündeydi: Rollback.',
-    test: (run) => habit(run, 'rollback'),
+    line: 'Sorun ne olursa olsun çözüm dündeydi: Düne dön.',
+    tale: { name: 'Eski Usulcü', line: 'Yeni ne varsa söktün. İlyas Usta gurur duyardı.' },
+    test: (s) => habit(s, 'rollback'),
   },
   {
-    id: 'fatura', name: 'Bulut Faturası Sanatçısı',
-    line: "Her derde Scale. Finans ekibi toplantı istedi.",
-    test: (run) => habit(run, 'scale'),
+    id: 'takviye', name: 'Kasa Şefi',
+    line: 'Her derde yeni kasa. Çay sırasına bile kasa açtın.',
+    tale: { name: 'Yedek Kaptan', line: 'Her derde yedek. Çaya bile ikinci demliği koydun.' },
+    test: (s) => habit(s, 'scale'),
   },
   {
     id: 'gormezden', name: 'Görmezden Gelme Uzmanı',
-    line: "Gerçek incident'lara da Ignore. Cesur bir strateji.",
-    test: (run) => habit(run, 'ignore'),
+    line: 'Gerçek arızalara da Boş ver. Cesur bir yöntem.',
+    tale: { name: 'Martıcı', line: 'Gerçek arızaya da martı dedin. Cesur bir yöntem.' },
+    test: (s) => habit(s, 'ignore'),
   },
   {
-    id: 'mahalle', name: 'Kendi Mahallesinin Çocuğu',
-    line: "Kendi ekibinde kusursuz. Diğerleri 'bizde öyle yapılmıyor' diyor.",
-    test: (run) => {
-      const own = byTeam(run, true);
-      return own.length >= 5 && own.every(correct) && share(byTeam(run, false), correct) < 0.8;
-    },
+    id: 'cift-hane', name: 'Çift Haneli',
+    line: 'On geceyi geçtin. Gündüz diye bir şey olduğunu duymuştun.',
+    test: lasted(10),
+  },
+  {
+    id: 'ramak', name: 'Ona Ramak Kala',
+    line: 'Dokuz gece. Onuncuya bir gece kalmıştı.',
+    test: lasted(9),
+  },
+  {
+    id: 'hafta', name: 'Tam Bir Hafta',
+    line: 'Yedi gece, sıfır hafta sonu.',
+    test: (s) => s.kind === 'series' && s.survived === 7,
+  },
+  {
+    id: 'ilk-gece', name: 'Deneme Süresinde',
+    line: 'İlk gece bitti. İkinci bir ilk gece her zaman var.',
+    test: (s) => s.kind === 'series' && s.survived === 0,
   },
   {
     id: 'son-dakika', name: 'Son Dakikacı',
-    line: 'Deadline yaklaşmadan çalışmıyorsun. Alarmlar da öğrendi.',
-    test: (run) => solved(run).length >= 8 && share(solved(run), (r) => r.left <= 2) >= 0.4,
-  },
-  {
-    id: 'rollback-refleksi', name: 'Rollback Refleksi',
-    line: 'Deploy bitmeden geri almıştın.',
-    test: (run) => {
-      const list = answered(run, 'rollback');
-      return list.length >= 6 && list.every(correct) && share(list, (r) => r.left >= r.incident.duration / 2) >= 0.7;
-    },
+    line: 'Süre dolmadan yerinden kalkmıyorsun. Alarmlar da öğrendi.',
+    test: (s) => solved(s) >= 8 && s.tally.lastMoment >= solved(s) * 0.3,
   },
   {
     id: 'simsek', name: 'İki Adım Önde',
     line: 'Alarm çalmadan oradaydın. Biraz ürkütücü.',
-    test: (run) => solved(run).length >= 25 && share(solved(run), (r) => r.left >= r.incident.duration * 0.7) >= 0.6,
+    test: (s) => solved(s) >= 25 && s.tally.quick >= solved(s) * 0.6,
   },
   {
-    id: 'full-stack', name: 'Full-Stack Nöbetçi',
-    line: 'Üç ekip de seni kendi elemanı sanıyor.',
-    test: (run) =>
-      TEAMS.every((team) => {
-        const list = run.results.filter((r) => r.incident.team === team);
-        return list.length >= 12 && share(list, correct) > 0.9;
-      }),
+    id: 'safak', name: 'Şafakta Düşen',
+    line: 'Güneş doğuyordu. Sen de batıyordun.',
+    test: (s) => !s.won && s.clockMinutes >= 330,
   },
   {
-    id: 'staging', name: 'Staging Avcısı',
-    line: "Hangi alarmın gürültü olduğunu biliyorsun. Terapi işe yaramış.",
-    test: (run) => answered(run, 'ignore').length >= 6 && answered(run, 'ignore').every(correct),
+    id: 'kasa', name: 'Kasada Kalan',
+    line: 'Ödeme seni yendi. Fişini alabilirsin.',
+    test: (s) => beatenAt(s, 'odeme'),
+  },
+  {
+    id: 'kapi', name: 'Kapıda Kalan',
+    line: 'Giriş seni yendi. Şifren doğruydu, gecen yanlış.',
+    test: (s) => beatenAt(s, 'giris'),
+  },
+  {
+    id: 'vitrin', name: 'Vitrin Mağduru',
+    line: 'Ana Sayfa seni yendi. Dışarıdan çok güzel görünüyordu.',
+    test: (s) => beatenAt(s, 'ana-sayfa'),
+  },
+  {
+    id: 'aranan', name: 'Aradığını Bulamayan',
+    line: 'Arama seni yendi. Bunu mu demek istediniz: sabah?',
+    test: (s) => beatenAt(s, 'arama'),
+  },
+  {
+    id: 'ekran', name: 'Ekrana Küsen',
+    line: 'Uygulama seni yendi. Kaldırıp yeniden yüklemek ister misin?',
+    test: (s) => beatenAt(s, 'uygulama'),
+  },
+  {
+    id: 'zil', name: 'Zil Duyunca İrkilen',
+    line: 'Bildirim seni yendi. Telefonun titredi, sen de.',
+    test: (s) => beatenAt(s, 'bildirim'),
+  },
+  {
+    id: 'ada-fener', name: 'Merceğe Yenilen',
+    line: 'Fener seni yendi. Işık da biraz mahcup.',
+    test: (s) => beatenAt(s, 'fener'),
+  },
+  {
+    id: 'ada-duduk', name: 'Düdüğe Küsen',
+    line: 'Sis Düdüğü seni yendi. Kulakların hâlâ çınlıyor.',
+    test: (s) => beatenAt(s, 'duduk'),
+  },
+  {
+    id: 'ada-jenerator', name: 'Kayışı Kopan',
+    line: 'Jeneratör seni yendi. O öksürdü, sen dinledin.',
+    test: (s) => beatenAt(s, 'jenerator'),
+  },
+  {
+    id: 'ada-pompa', name: 'Suya Düşen',
+    line: 'Pompa seni yendi. Çizmelerin hâlâ ıslak.',
+    test: (s) => beatenAt(s, 'pompa'),
+  },
+  {
+    id: 'ada-telsiz', name: 'Hatta Kalan',
+    line: 'Telsiz seni yendi. Birileri hâlâ «tamam» bekliyor.',
+    test: (s) => beatenAt(s, 'telsiz'),
+  },
+  {
+    id: 'ada-iskele', name: 'Halatı Kaçıran',
+    line: 'İskele seni yendi. Halat denizde, sen kıyıda.',
+    test: (s) => beatenAt(s, 'iskele'),
+  },
+  {
+    id: 'refleks', name: 'Düne Dönme Refleksi',
+    line: 'Bugün ne değiştiyse gece ondan bildin. Hepsinde haklıydın.',
+    tale: { name: 'Eski Usul Refleksi', line: 'Gündüz ne değiştiyse gece ondan bildin. Hepsinde haklıydın.' },
+    test: (s) => masters(s, 'rollback'),
+  },
+  {
+    id: 'gurultu', name: 'Gürültü Avcısı',
+    line: 'Hangi alarmın boş olduğunu biliyorsun. Huzurlu bir yetenek.',
+    tale: { name: 'Martı Sarrafı', line: 'Hangi sesin martı olduğunu biliyorsun. Martılar da bunu biliyor.' },
+    test: (s) => masters(s, 'ignore'),
   },
   {
     id: 'domino', name: 'Domino Durduran',
     line: 'Zincirleme arıza sende koptu.',
-    test: (run) => run.chain === 'solved',
-  },
-  {
-    id: 'deneme', name: 'Deneme Süresinde',
-    line: "İK 'erken ayrılık' formunu hazırlıyor.",
-    test: (run) => !run.won && run.clockMinutes < 150,
-  },
-  {
-    id: 'yabanci', name: 'Kendi Evinde Yabancı',
-    line: 'Komşu ekiplere çare oldun. Kendi ekibin hâlâ bekliyor.',
-    test: (run) => byTeam(run, true).length >= 5 && share(byTeam(run, true), correct) < share(byTeam(run, false), correct) - 0.2,
-  },
-  {
-    id: 'css', name: 'CSS Mağduru',
-    line: 'Frontend köşesi seni yendi. Bir div bile ortalanmadı.',
-    test: (run) => beatenBy(run, 'frontend'),
-  },
-  {
-    id: 'emulator', name: 'Emülatör Mağduru',
-    line: "Mobile köşesi seni yendi. 'Bende açılıyor' dediler.",
-    test: (run) => beatenBy(run, 'mobile'),
-  },
-  {
-    id: 'sunucu-odasi', name: 'Sunucu Odasında Kaybolan',
-    line: "Backend köşesi seni yendi. Son görülme: rack'lerin arası.",
-    test: (run) => beatenBy(run, 'backend'),
+    test: (s) => s.chainsSolved > 0 && s.chainsFailed === 0,
   },
   {
     id: 'domino-tasi', name: 'Domino Taşı',
     line: 'Zincirleme arıza oldu. Sen de zincire dahildin.',
-    test: (run) => !run.won && run.chain === 'failed',
+    test: (s) => !s.won && s.chainsFailed > s.chainsSolved,
   },
   {
-    id: 'toplanti', name: 'O Sırada Toplantıda',
-    line: 'Alarmlar çalarken toplantıdaydın. Herkes inandı.',
-    test: (run) => !run.won && share(misses(run), (r) => r.action === null) >= 0.6,
+    id: 'toplanti', name: 'O Sırada Mutfakta',
+    line: 'Alarmlar çalarken mutfaktaydın. Herkes inandı.',
+    tale: { name: 'O Sırada Çay Koyan', line: 'Alarmlar çalarken çay koyuyordun. Çay güzeldi.' },
+    test: (s) => !s.won && missed(s) >= 4 && s.tally.unanswered >= missed(s) * 0.6,
   },
   {
     id: 'sabah', name: 'Sabahın Sahibi',
-    line: 'Nöbeti devrettin. Bir daha arama dediler.',
-    test: (run) => run.won,
+    line: 'Nöbeti devrettin. Anahtar masada, kahve ılık.',
+    test: (s) => s.won,
+  },
+  {
+    id: 'hafta-ici', name: 'Hafta İçi Kahramanı',
+    line: 'Beş gece doldu, hafta sonuna yetişemedin.',
+    tale: { name: 'Beş Gecelik Bekçi', line: 'Beş gece doldu. Ada seni tanımaya başlamıştı.' },
+    test: lasted(5),
+  },
+  {
+    id: 'isinan', name: 'Tam Isınmıştı',
+    line: 'Geceye alışmıştın. Gece sana alışamadı.',
+    test: lasted(3),
   },
   {
     id: 'nobetci', name: 'Gönüllü Nöbetçi',
-    line: "Kimse istemedi, sen de istemedin. Yine de buradasın.",
+    line: 'Kimse istemedi, sen de istemedin. Yine de buradasın.',
     test: () => true,
   },
 ] as const satisfies readonly TitleRule[];
@@ -180,11 +297,14 @@ export function isTitleId(value: unknown): value is TitleId {
   return TITLES.some((t) => t.id === value);
 }
 
-export function titleById(id: TitleId): Title {
-  return TITLES.find((t) => t.id === id)!;
+/** A title in the words of the place it was earned in. */
+export function titleById(id: TitleId, place: SettingId = 'office'): Title {
+  const rule = TITLES.find((t) => t.id === id)!;
+  const { name, line } = (place === 'lighthouse' && rule.tale) || rule;
+  return { id: rule.id, name, line };
 }
 
-/** Exactly one title per shift; the last rule always matches. */
-export function titleFor(run: Run): Title {
-  return TITLES.find((t) => t.test(run))!;
+/** Exactly one title per story; the last rule always matches. */
+export function titleFor(story: Story): Title {
+  return titleById(TITLES.find((t) => t.test(story))!.id, story.place);
 }

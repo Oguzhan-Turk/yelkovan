@@ -1,1 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#131a27"/><path d="M4 17h6l3-8 5 15 3-7h7" fill="none" stroke="#f5b83d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <title>Yelkovan: karanlık bir binada yanan tek pencere</title>
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2748"/>
+      <stop offset="1" stop-color="#0a0f20"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33436c"/>
+      <stop offset="1" stop-color="#25325a"/>
+    </linearGradient>
+    <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9a8"/>
+      <stop offset="1" stop-color="#ffae2b"/>
+    </linearGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="32" cy="32" r="27">
+      <stop offset="0" stop-color="#ffc04d" stop-opacity=".75"/>
+      <stop offset=".45" stop-color="#ff9f2e" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#ff9f2e" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile"><rect width="64" height="64" rx="14.5"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="url(#wall)" d="M0 0h64v64H0z"/>
+    <!-- Everybody else is asleep -->
+    <path fill="url(#dark)" d="M8 6h12v13H8zM26 6h12v13H26zM44 6h12v13H44zM8 25.5h12v13H8zM44 25.5h12v13H44zM8 45h12v13H8zM26 45h12v13H26zM44 45h12v13H44z"/>
+    <path fill="none" stroke="#141d38" stroke-width=".8" d="M14 6v13M32 6v13M50 6v13M14 25.5v13M50 25.5v13M14 45v13M32 45v13M50 45v13"/>
+    <path fill="none" stroke="#3f5080" stroke-width="1" d="M7 20h14M25 20h14M43 20h14M7 39.5h14M43 39.5h14M7 59h14M25 59h14M43 59h14"/>
+    <path fill="url(#glow)" d="M0 0h64v64H0z"/>
+    <!-- One is not -->
+    <rect x="22.8" y="22.6" width="18.4" height="18.8" rx="1.6" fill="url(#lamp)"/>
+    <g opacity=".62">
+      <path fill="#6b3d10" d="M27.6 41.4c0-2.9 1.9-4.3 4.4-4.3s4.4 1.4 4.4 4.3zM32 31.4a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z"/>
+      <path fill="none" stroke="#6b3d10" stroke-width=".9" stroke-linecap="round" d="M28.6 34.3a3.4 3.4 0 0 1 6.8 0"/>
+    </g>
+    <path fill="#fff1c4" d="M21 41.4h22v1.7H21z"/>
+    <rect x=".6" y=".6" width="62.8" height="62.8" rx="13.9" fill="none" stroke="#8ea3d8" stroke-opacity=".22" stroke-width="1.2"/>
+  </g>
+</svg>

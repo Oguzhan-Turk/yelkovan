@@ -1,6 +1,0 @@
-{
-  "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-5-6",
-    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1"
-  }
-}

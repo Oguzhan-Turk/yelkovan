@@ -1,0 +1,476 @@
+/* The wardrobe (docs/game-design-faz-9.md §6): its window, and the door to it on other pages. */
+
+.sheet.window.window--look {
+  display: flex;
+  flex-direction: column;
+  width: min(820px, calc(100vw - 24px));
+  overflow: hidden;
+}
+
+.sheet.window.window--look:not([open]) {
+  display: none;
+}
+
+.window--look .window__body {
+  display: flex;
+  min-height: 0;
+}
+
+.wardrobe {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 14px 18px;
+  width: 100%;
+  min-height: 0;
+}
+
+/* The inside of the wardrobe: boards, a warm light, and somebody in front of it */
+.wardrobe__stage {
+  grid-row: 1 / 3;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  overflow: hidden;
+  border: 2px solid var(--edge);
+  border-radius: 18px;
+  background:
+    radial-gradient(75% 46% at 46% 40%, rgb(255 214 140 / 0.34), transparent),
+    linear-gradient(transparent 84%, #4a3220 84% 85.4%, #7a5636 85.4%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.28) 0 2px, transparent 2px 41px),
+    linear-gradient(#5b4029, #38261a);
+  box-shadow: inset 0 6px 14px rgb(0 0 0 / 0.45);
+}
+
+.wardrobe__canvas {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+.window .seg.wardrobe__slots {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-self: stretch;
+}
+
+.wardrobe__slots .seg__opt {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 2px;
+}
+
+.wardrobe__drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 404px;
+  max-height: 100%;
+  min-height: 0;
+}
+
+/* The mirror on the door: brass around glass, and whoever steps up to it is seen closer */
+.wardrobe__stage.is-mirror {
+  border-color: #b98a34;
+  background:
+    linear-gradient(118deg, transparent 22%, rgb(255 255 255 / 0.13) 22% 31%, transparent 31% 35%, rgb(255 255 255 / 0.09) 35% 38%, transparent 38%),
+    radial-gradient(90% 70% at 50% 34%, #6d86a8, #33425f);
+  box-shadow: inset 0 0 0 5px #7c5a1f, inset 0 6px 18px 5px rgb(0 0 0 / 0.4);
+}
+
+.wardrobe__mirror {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.wardrobe__mirror > .wardrobe__mirror {
+  overflow: visible;
+}
+
+.is-held > * {
+  opacity: 0.42;
+  filter: saturate(0.5);
+}
+
+.is-held :is(label, .pick) {
+  cursor: default;
+}
+
+.is-held .pick:hover {
+  transform: none;
+}
+
+.wardrobe__held {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 2px 5px 0;
+  font: 700 1.05rem/1.3 var(--display);
+  color: #ffcf6b;
+  text-wrap: balance;
+}
+
+.wardrobe__held .icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.wardrobe__held.is-asked .icon {
+  animation: held 0.42s;
+}
+
+@keyframes held {
+  25% { transform: rotate(-16deg) scale(1.25); }
+  60% { transform: rotate(13deg) scale(1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wardrobe__held.is-asked .icon {
+    animation: none;
+  }
+}
+
+.wardrobe__slots .icon {
+  width: 15px;
+  height: 15px;
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+
+/* Two rows of hair, and the beards lying next to each other: all of it is seen at once */
+.picks.wardrobe__faces {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 5px 4px;
+}
+
+.picks.wardrobe__faces--beard {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.wardrobe__faces .pick.part {
+  --pick-depth: 3px;
+  gap: 0;
+  padding: 1px 4px 4px;
+}
+
+.wardrobe__faces .part__art {
+  width: 58px;
+  height: 58px;
+}
+
+.wardrobe__faces .pick__name {
+  font-size: 0.86rem;
+}
+
+.wardrobe__faces--beard .pick.part {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 2px 6px;
+}
+
+.wardrobe__faces--beard .part__art {
+  width: 54px;
+  height: 54px;
+}
+
+/* Colours, as drops in a row */
+.wardrobe__colors {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  padding: 2px 5px;
+}
+
+.wardrobe__dye {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.wardrobe__color {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--edge);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.5), transparent 42%), var(--color);
+  transition: transform 0.12s;
+}
+
+.wardrobe__dye:hover .wardrobe__color {
+  transform: scale(1.12);
+}
+
+.wardrobe__dye input:checked + .wardrobe__color {
+  outline: 3px solid #ffcf6b;
+  transform: scale(1.12);
+}
+
+.wardrobe__dye input:focus-visible + .wardrobe__color {
+  outline: 3px solid #fff;
+}
+
+.picks.wardrobe__parts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 12px 10px;
+  flex: 1;
+  min-height: 0;
+  padding: 5px 5px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pick.part {
+  min-height: 0;
+  gap: 3px;
+  padding: 6px 5px 10px;
+}
+
+.part__art {
+  width: 78px;
+  height: 78px;
+}
+
+.part .pick__name {
+  font-size: 0.98rem;
+  text-wrap: balance;
+}
+
+.pick.part.is-locked {
+  --pick-depth: 2px;
+  border-style: dashed;
+  border-color: #3a4763;
+  background: #111827;
+  box-shadow: none;
+  cursor: default;
+}
+
+.pick.part.is-locked:hover {
+  transform: none;
+}
+
+.part.is-locked .pick__name {
+  color: #b9c4d8;
+}
+
+.part__lock {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  color: #ffcf6b;
+}
+
+.part__lock .icon {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+
+/* How to get it */
+.part__hint {
+  font: 600 0.8rem/1.25 var(--sans);
+  color: #c3cddf;
+  text-wrap: balance;
+}
+
+.wardrobe__foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-bottom: 5px;
+}
+
+.wardrobe__foot .field {
+  flex: 1 1 200px;
+  min-height: 44px;
+}
+
+.sheet__status.wardrobe__status {
+  font: 700 0.95rem/1.3 var(--display);
+}
+
+/* On other pages: the player as they are, and the way in. */
+.closet-door {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.closet-door__face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid var(--edge);
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 45%, #3a4a76, #121a30);
+  cursor: pointer;
+}
+
+.closet-door__portrait {
+  display: block;
+  width: 84px;
+  height: 84px;
+}
+
+.closet-door .gbtn {
+  flex: 1 1 auto;
+}
+
+/* Upright, whoever wears it stands above what there is to wear. */
+@media (max-width: 699px) {
+  /* As wide as its word: the longest one needs more than a seventh */
+  .window .seg.wardrobe__slots {
+    grid-template-columns: repeat(7, auto);
+  }
+  .sheet.window.window--look {
+    height: calc(100dvh - 24px);
+    padding: 12px 12px 10px;
+  }
+  .window--look .window__body {
+    flex: 1;
+    margin-top: 8px;
+  }
+  .wardrobe {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(120px, 30dvh) auto minmax(0, 1fr) auto;
+    gap: 9px;
+  }
+  .wardrobe__stage {
+    grid-row: auto;
+  }
+  .wardrobe__canvas {
+    width: auto;
+    height: 100%;
+  }
+  .picks.wardrobe__parts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wardrobe__drawer {
+    height: auto;
+  }
+  .wardrobe__slots .seg__opt {
+    font-size: 0.88rem;
+  }
+  .part__art {
+    width: 68px;
+    height: 68px;
+  }
+  .wardrobe__faces--beard .pick.part {
+    gap: 4px;
+    padding: 2px 4px 2px 0;
+  }
+  .wardrobe__faces--beard .part__art {
+    width: 48px;
+    height: 48px;
+  }
+  /* The words of the lock take the place of a little glass */
+  .wardrobe:has(.is-held) {
+    grid-template-rows: minmax(100px, 23dvh) auto minmax(0, 1fr) auto;
+  }
+  /* A picture says which hair it is, and so the beards are in sight as well */
+  .wardrobe__faces--hair .pick__name {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+/* A phone held sideways: the two stay next to each other, and everything is lower. */
+@media (min-width: 560px) and (max-height: 560px) {
+  .sheet.window.window--look {
+    height: calc(100dvh - 16px);
+    max-height: none;
+    padding: 8px 12px;
+  }
+  .window--look .window__body {
+    flex: 1;
+    margin-top: 5px;
+  }
+  .wardrobe {
+    grid-template-columns: 170px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .wardrobe__stage {
+    grid-row: 1 / 3;
+  }
+  .wardrobe__canvas {
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  /* Lying cards, or not one of them would be seen whole. */
+  .picks.wardrobe__parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 8px;
+  }
+  .wardrobe__drawer {
+    height: auto;
+  }
+  .pick.part {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    justify-items: start;
+    gap: 0 7px;
+    min-height: 62px;
+    padding: 4px 6px 6px;
+    text-align: left;
+  }
+  .part__art {
+    grid-row: 1 / 3;
+    width: 46px;
+    height: 46px;
+  }
+  .part .pick__name {
+    grid-column: 2;
+    font-size: 0.92rem;
+  }
+  .pick.part:not(.is-locked) .pick__name {
+    grid-row: 1 / 3;
+  }
+  .wardrobe__faces .pick.part {
+    display: flex;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: 0;
+  }
+  .wardrobe__faces .part__art {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  .wardrobe__faces .pick__name {
+    font-size: 0.82rem;
+  }
+  .part__hint {
+    grid-column: 2;
+    font-size: 0.74rem;
+    line-height: 1.18;
+  }
+  .part__lock {
+    top: 3px;
+    right: 3px;
+  }
+  .part__lock .icon {
+    width: 17px;
+    height: 17px;
+  }
+}

@@ -25,11 +25,7 @@ export function createBag<T>(rng: Rng, items: readonly T[]): () => T {
   let last: T | undefined;
   return () => {
     if (bag.length === 0) {
-      bag = [...items];
-      for (let i = bag.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [bag[i], bag[j]] = [bag[j]!, bag[i]!];
-      }
+      bag = shuffled(rng, items);
       // Items are drawn from the end; avoid a back-to-back repeat across refills.
       if (bag.length > 1 && bag[bag.length - 1] === last) bag.unshift(bag.pop()!);
     }
@@ -38,4 +34,26 @@ export function createBag<T>(rng: Rng, items: readonly T[]): () => T {
     last = item;
     return item;
   };
+}
+
+/** Fisher-Yates on a copy. */
+export function shuffled<T>(rng: Rng, items: readonly T[]): T[] {
+  const list = [...items];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [list[i], list[j]] = [list[j]!, list[i]!];
+  }
+  return list;
+}
+
+/** A new seed for one purpose, so that dice for different things never touch each other. */
+export function deriveSeed(seed: number, ...parts: readonly number[]): number {
+  let hash = seed >>> 0;
+  for (const part of parts) {
+    hash = Math.imul(hash ^ (part + 0x9e3779b9), 0x85ebca6b);
+    hash ^= hash >>> 13;
+    hash = Math.imul(hash, 0xc2b2ae35);
+    hash ^= hash >>> 16;
+  }
+  return hash >>> 0;
 }

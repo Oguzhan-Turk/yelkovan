@@ -1,5 +1,5 @@
 {
-  "name": "nobetci",
+  "name": "yelkovan",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:sim": "TESTS=sim vitest run",
+    "test:all": "TESTS=all vitest run"
   },
   "devDependencies": {
     "typescript": "^7.1.2",

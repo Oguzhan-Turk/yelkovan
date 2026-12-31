@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "yelkovan-rooms",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-22",
+  "send_metrics": false,
+  "workers_dev": true,
+  "preview_urls": false,
+  // Origins that may open rooms, separated by commas. `npm run dev` replaces this with localhost.
+  "vars": { "ALLOWED_ORIGINS": "https://oguzhan-turk.github.io" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }, { "name": "WORDS", "class_name": "WordRoomObject" }] },
+  // The free plan only has the sqlite kind. Every building keeps its record there: one value of at most
+  // some 100 KB, and one alarm. The first deployment creates the class; nothing has to be migrated.
+  // The word game stores nothing.
+  "exports": { "RoomObject": { "type": "durable-object", "storage": "sqlite" }, "WordRoomObject": { "type": "durable-object", "storage": "sqlite" } }
+}

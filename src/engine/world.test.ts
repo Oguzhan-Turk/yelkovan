@@ -1,251 +1,423 @@
 import { describe, expect, it } from 'vitest';
-import { playBot, REFERENCE_BOT, SLOW_BOT } from './bot';
+import { OFFICE } from '../settings/office';
+import { REFERENCE_BOT, playNight } from './bot';
 import {
-  COFFEE, CONFIG, FLOOR, START, STATIONS, World, distance,
-  type GameConfig, type Incident, type Team, type WorldEvent,
+  CONFIG, World, distance, parseAlarm, stationOf, summarizeNight, tallyOf,
+  type Incident, type NightConfig, type NightOptions, type Result, type ScriptedCall, type WorldEvent,
 } from './index';
+import { Game } from './game';
+import { plan } from './testing';
 
+const { floor, start, stations } = OFFICE.room;
 /** No incidents, for looking at walking and energy alone. */
-const quiet: GameConfig = { ...CONFIG, firstSpawnDelay: 1000 };
-/** Incidents never expire, so all six stations fill up. */
-const patient: GameConfig = {
-  ...CONFIG,
-  hours: CONFIG.hours.map((h) => ({ ...h, incidentDuration: 1000 })),
+const quiet = (options: Partial<NightOptions> = {}): World => {
+  const p = plan(options);
+  return new World(OFFICE, { ...p, script: { entries: [], chain: null, calls: [] } });
 };
-const front = (incident: Incident) => STATIONS.find((s) => s.id === incident.station)!.front;
+/** Incidents never expire, so all six stations fill up. */
+const patient = (change: Partial<NightConfig> = {}): World => {
+  const p = plan({ seed: 3 }, change);
+  return new World(OFFICE, {
+    ...p, script: { ...p.script, chain: null },
+    config: { ...p.config, hours: p.config.hours.map((h) => ({ ...h, incidentDuration: 1000 })) },
+  });
+};
+const front = (id: string) => stationOf(OFFICE, id).front;
+const arrive = (world: World) => { while (world.target) world.advance(1 / 60); };
 
-describe('office layout', () => {
-  it('has two stations per team, all reachable from the floor', () => {
-    for (const team of ['backend', 'frontend', 'mobile']) {
-      expect(STATIONS.filter((s) => s.team === team)).toHaveLength(2);
-    }
-    for (const { front: f } of [...STATIONS, COFFEE]) {
-      expect(f.x).toBeGreaterThanOrEqual(FLOOR.x);
-      expect(f.x).toBeLessThanOrEqual(FLOOR.x + FLOOR.w);
-      expect(f.y).toBeGreaterThanOrEqual(FLOOR.y);
-      expect(f.y).toBeLessThanOrEqual(FLOOR.y + FLOOR.h);
-    }
+describe('a kettle that is always hot', () => {
+  it('fills the energy the moment one stops at it', () => {
+    const world = quiet({ perks: [{ id: 'quick-brew', stations: [] }] });
+    world.advance(30);
+    world.walkToRest();
+    const events: WorldEvent[] = [];
+    while (world.target) events.push(...world.advance(1 / 60));
+    events.push(...world.advance(1 / 60));
+    expect(events.filter((e) => e.type === 'rest')).toHaveLength(1);
+    expect(world.energy).toBeGreaterThan(0.99);
+    expect(world.restProgress).toBe(0);
   });
 });
 
 describe('walking', () => {
-  it('covers about 38 units in a second at full energy', () => {
-    const world = new World(1, 'backend', quiet);
-    world.steer({ x: 1, y: 0 });
-    world.advance(0.5);
-    expect(world.position.x - START.x).toBeCloseTo(19, 0);
-    expect(world.position.y).toBe(START.y);
-    expect(world.moving).toBe(true);
-    expect(world.facing).toEqual({ x: 1, y: 0 });
+  it('covers about 38 units in a second, and no more diagonally', () => {
+    for (const direction of [{ x: 1, y: 0 }, { x: 1, y: 1 }]) {
+      const world = quiet();
+      world.steer(direction);
+      world.advance(0.5);
+      expect(distance(start, world.position)).toBeCloseTo(19, 0);
+      expect(world.moving).toBe(true);
+      world.steer({ x: 0, y: 0 });
+      const at = world.position;
+      world.advance(0.5);
+      expect(world.position).toEqual(at);
+    }
   });
 
-  it('is not faster diagonally, and stops when released', () => {
-    const world = new World(1, 'backend', quiet);
-    world.steer({ x: 1, y: 1 });
-    world.advance(0.5);
-    const at = world.position;
-    expect(distance(START, at)).toBeCloseTo(19, 0);
-    world.steer({ x: 0, y: 0 });
-    world.advance(0.5);
-    expect(world.position).toEqual(at);
-    expect(world.moving).toBe(false);
-  });
-
-  it('walks to a target in a straight line and stops there', () => {
-    const world = new World(1, 'backend', quiet);
-    world.walkToStation('mobile-2');
-    world.advance(0.3);
-    const { front: goal } = STATIONS.find((s) => s.id === 'mobile-2')!;
-    const slope = (goal.y - START.y) / (goal.x - START.x);
-    expect((world.position.y - START.y) / (world.position.x - START.x)).toBeCloseTo(slope, 6);
+  it('walks to a station in a straight line and stops there', () => {
+    const world = quiet();
+    world.walkToStation('bildirim');
     world.advance(3);
-    expect(world.position).toEqual(goal);
+    expect(world.position).toEqual(front('bildirim'));
     expect(world.target).toBeNull();
-    expect(world.moving).toBe(false);
   });
 
   it('stays on the floor, whatever the input', () => {
-    const world = new World(1, 'backend', quiet);
+    const world = quiet();
     world.walkTo({ x: -50, y: 500 });
     world.advance(5);
-    expect(world.position).toEqual({ x: FLOOR.x, y: FLOOR.y + FLOOR.h });
-    world.steer({ x: -1, y: 0 });
-    world.advance(1);
-    expect(world.position.x).toBe(FLOOR.x);
-    expect(world.moving).toBe(false);
+    expect(world.position).toEqual({ x: floor.x, y: floor.y + floor.h });
   });
 
-  it('steering takes over from a walk target', () => {
-    const world = new World(1, 'backend', quiet);
-    world.walkToStation('mobile-1');
+  it('steering takes over from a walk target and forgets taps made meanwhile', () => {
+    const world = quiet();
+    world.walkToStation('uygulama');
     world.steer({ x: -1, y: 0 });
+    world.walkToStation('uygulama');
     world.advance(0.5);
     expect(world.target).toBeNull();
-    expect(world.position.x).toBeLessThan(START.x);
+    expect(world.position.x).toBeLessThan(start.x);
   });
 });
 
-describe('steering against tapping', () => {
-  it('forgets a tap made while steering', () => {
-    const world = new World(1, 'backend', quiet);
-    world.steer({ x: -1, y: 0 });
-    world.walkToStation('mobile-1');
-    world.advance(0.2);
-    world.steer({ x: 0, y: 0 });
-    const at = world.position;
-    world.advance(1);
-    expect(world.target).toBeNull();
-    expect(world.position).toEqual(at);
-  });
-});
-
-describe('energy and coffee', () => {
+describe('energy and rest', () => {
   it('runs from full to empty in 75 s and slows walking down to 60%', () => {
-    const world = new World(1, 'backend', quiet);
-    expect(world.speed).toBe(38);
+    const world = quiet();
     world.advance(37.5);
     expect(world.energy).toBeCloseTo(0.5, 3);
-    expect(world.speed).toBeCloseTo(38 * 0.8, 1);
     world.advance(60);
-    expect(world.energy).toBe(0);
     expect(world.speed).toBeCloseTo(38 * 0.6, 6);
   });
 
-  it('refills after standing at the machine for 1.2 s', () => {
-    const world = new World(1, 'backend', quiet);
+  it('refills after standing still for 1.2 s, and starts over when you walk off', () => {
+    const world = quiet();
     world.advance(40);
-    world.walkToCoffee();
-    while (world.target) world.advance(1 / 60);
-    const events: WorldEvent[] = [];
-    events.push(...world.advance(1));
-    expect(events).toEqual([]);
-    expect(world.coffeeProgress).toBeGreaterThan(0.7);
-    events.push(...world.advance(0.3));
-    expect(events).toEqual([{ type: 'coffee' }]);
-    expect(world.energy).toBeGreaterThan(0.99);
-    expect(world.coffeeProgress).toBe(0);
-  });
-
-  it('starts over when you walk off before it is ready', () => {
-    const world = new World(1, 'backend', quiet);
-    world.advance(40);
-    world.walkToCoffee();
-    while (world.target) world.advance(1 / 60);
+    world.walkToRest();
+    arrive(world);
     world.advance(0.8);
     world.steer({ x: 1, y: 0 });
     world.advance(0.05);
-    expect(world.coffeeProgress).toBe(0);
-    expect(world.energy).toBeLessThan(0.5);
+    expect(world.restProgress).toBe(0);
+    world.steer({ x: 0, y: 0 });
+    const events: WorldEvent[] = [...world.advance(1.1)];
+    expect(events).toEqual([]);
+    events.push(...world.advance(0.2));
+    expect(events).toEqual([{ type: 'rest' }]);
+    expect(world.energy).toBeGreaterThan(0.99);
   });
 
-  it('does not brew for someone who is wide awake', () => {
-    const world = new World(1, 'backend', quiet);
-    world.walkToCoffee();
+  it('does nothing for someone who is wide awake', () => {
+    const world = quiet();
+    world.walkToRest();
     world.advance(2);
-    expect(world.coffeeProgress).toBe(0);
+    expect(world.restProgress).toBe(0);
+  });
+
+  it('does not work before 03:00 on a night when the machine is broken', () => {
+    const world = quiet({ conditions: ['rest-broken'] });
+    world.walkToRest();
+    const denied = () => world.advance(1 / 60).filter((e) => e.type === 'restDenied').length;
+    let times = 0;
+    while (world.game.elapsed < 20) times += denied();
+    // Told once per visit, not in every frame
+    expect(times).toBe(1);
+    world.walkToStation('odeme');
+    while (world.game.elapsed < 25) times += denied();
+    world.walkToRest();
+    while (world.game.elapsed < 59) times += denied();
+    expect(times).toBe(2);
+    expect(world.canRest).toBe(false);
+    expect(world.rests).toBe(0);
+    expect(world.advance(3).filter((e) => e.type === 'restDenied')).toEqual([]);
+    expect(world.canRest).toBe(true);
+    expect(world.rests).toBe(1);
   });
 });
 
 describe('reach', () => {
   it('acting away from every station does nothing and costs nothing', () => {
-    const world = new World(3, 'backend', patient);
+    const world = patient();
     world.advance(60);
-    expect(world.game.incidents.length).toBeGreaterThan(3);
+    expect(world.game.incidents.length).toBe(6);
     expect(world.selected).toBeNull();
-    for (const action of ['restart', 'rollback', 'scale', 'ignore'] as const) expect(world.act(action)).toBeNull();
-    expect(world.game.uptime).toBe(100_000);
-    expect(world.game.combo).toBe(1);
+    expect(world.act('restart')).toBeNull();
+    expect(world.game.meter).toBe(100_000);
   });
 
-  it('opens an incident at 12 units from its station, not before', () => {
-    const world = new World(3, 'backend', patient);
+  it.each([[[], 12], [[{ id: 'long-arm', stations: [] }], 15.6]] as const)('opens an incident at the right distance with %j', (perks, reach) => {
+    const p = plan({ seed: 3, perks });
+    const world = new World(OFFICE, p);
     world.advance(1.6);
     const incident = world.game.incidents[0]!;
+    const goal = front(incident.station);
     world.walkToStation(incident.station);
     while (!world.selected) {
-      expect(distance(world.position, front(incident))).toBeGreaterThan(12);
+      expect(distance(world.position, goal)).toBeGreaterThan(reach);
       world.advance(1 / 120);
     }
-    expect(distance(world.position, front(incident))).toBeLessThanOrEqual(12);
-    expect(world.selected).toBe(incident);
-    const events = world.act(incident.answer)!;
-    expect(events[0]).toMatchObject({ type: 'resolve', outcome: 'correct' });
-    expect(world.selected).toBeNull();
+    expect(distance(world.position, goal)).toBeLessThanOrEqual(reach + 1e-9);
+    expect(world.act(incident.answer)![0]).toMatchObject({ type: 'resolve', outcome: 'correct' });
   });
 
   it('selects the nearest active station when several are in reach', () => {
-    const wide = { ...patient, walk: { ...CONFIG.walk, reach: 60 } };
-    const world = new World(3, 'backend', wide);
-    world.advance(80);
-    expect(world.game.incidents).toHaveLength(6);
-    for (const station of STATIONS) {
-      world.walkToStation(station.id);
+    const world = patient({ walk: { speed: 38, tiredFactor: 0.6, reach: 60 } });
+    world.advance(60);
+    for (const { id } of stations) {
+      world.walkToStation(id);
       world.advance(3);
-      expect(world.selected!.station).toBe(station.id);
+      expect(world.selected!.station).toBe(id);
     }
   });
 });
 
-describe('clue highlighting', () => {
-  const visibleByHour = (role: Team) => {
-    const world = new World(5, role, CONFIG);
-    const seen: { hour: number; own: boolean; visible: boolean }[] = [];
-    while (world.game.status === 'playing') {
-      for (const e of world.advance(0.1)) {
-        if (e.type !== 'spawn') continue;
-        seen.push({ hour: e.incident.hour, own: e.incident.team === role, visible: world.isClueVisible(e.incident) });
+describe('looking at an alarm', () => {
+  const { lookSeconds } = CONFIG.bluff;
+  /** In front of the only alarm of the night. */
+  const inFront = (): { world: World; incident: Incident } => {
+    const p = plan({ seed: 3 });
+    const world = new World(OFFICE, { ...p, script: { entries: p.script.entries.slice(0, 1), chain: null, calls: [] }, config: { ...p.config, hours: p.config.hours.map((h) => ({ ...h, incidentDuration: 100 })) } });
+    world.advance(1.6);
+    const [incident] = world.game.incidents;
+    world.walkToStation(incident!.station);
+    while (!world.selected) {
+      expect(world.lookProgress(incident!)).toBe(0);
+      world.advance(1 / 120);
+    }
+    return { world, incident: incident! };
+  };
+  const turnAway = (world: World): void => {
+    world.walkToRest();
+    while (world.selected) world.advance(1 / 60);
+  };
+
+  it('takes its moment from when it is in front, and then the fact is there', () => {
+    const { world, incident } = inFront();
+    world.advance(lookSeconds / 2);
+    expect(world.lookProgress(incident)).toBeCloseTo(0.5, 1);
+    world.advance(lookSeconds / 2 - 0.02);
+    expect(world.lookProgress(incident)).toBeLessThan(1);
+    world.advance(0.03);
+    expect(world.lookProgress(incident)).toBe(1);
+  });
+
+  it('starts over after turning away too soon, and never again once the fact has been seen', () => {
+    const { world, incident } = inFront();
+    world.advance(lookSeconds / 2);
+    turnAway(world);
+    expect(world.lookProgress(incident)).toBe(0);
+    world.walkToStation(incident.station);
+    while (!world.selected) world.advance(1 / 120);
+    expect(world.lookProgress(incident)).toBeLessThan(0.1);
+    world.advance(lookSeconds + 0.01);
+    turnAway(world);
+    expect(world.lookProgress(incident)).toBe(1);
+  });
+
+  it('can be cut short by an answer, which counts, is quick and pays for the courage', () => {
+    const { world, incident } = inFront();
+    expect(world.lookProgress(incident)).toBeLessThan(1);
+    const { points, blind } = world.act(incident.answer)!.find((e) => e.type === 'resolve')!;
+    expect(blind).toBe(true);
+    expect(points).toBeGreaterThanOrEqual((CONFIG.score.base + CONFIG.score.speedBonus * 0.9) * (1 + CONFIG.bluff.blindBonus));
+  });
+
+  it('pays nothing extra from the moment the fact is there, however often one turns away', () => {
+    for (const away of [false, true]) {
+      const { world, incident } = inFront();
+      world.advance(lookSeconds + 0.01);
+      if (away) {
+        turnAway(world);
+        world.walkToStation(incident.station);
+        while (!world.selected) world.advance(1 / 120);
       }
-      for (const i of [...world.game.incidents]) world.game.act(i.id, i.answer);
+      expect(world.act(incident.answer)!.find((e) => e.type === 'resolve')).toMatchObject({ outcome: 'correct', blind: false });
     }
-    return seen;
-  };
+  });
 
-  it.each(['backend', 'frontend', 'mobile'] as const)('%s: everyone in the first hour, own team all night', (role) => {
-    const seen = visibleByHour(role);
-    expect(seen.length).toBeGreaterThan(80);
-    for (const s of seen) expect(s.visible).toBe(s.own || s.hour === 0);
-    expect(seen.some((s) => s.hour === 0 && !s.own)).toBe(true);
-    expect(seen.some((s) => s.hour === 7 && s.own)).toBe(true);
+  it('takes longer the more tired one is, up to double; never on the first night', () => {
+    const waitWhenSpent = (tier: number) => {
+      const world = quiet({ tier });
+      expect(world.lookSeconds).toBe(lookSeconds);
+      // Long enough for any night to use the whole of the energy up
+      world.advance(world.config.energy.drainSeconds + 1);
+      expect(world.energy).toBe(0);
+      return world.lookSeconds;
+    };
+    expect(waitWhenSpent(1)).toBe(lookSeconds);
+    expect(waitWhenSpent(2)).toBeCloseTo(2 * lookSeconds);
+    const world = quiet({ tier: 7 });
+    const { drainSeconds, tiredLook: { below } } = world.config.energy;
+    world.advance(drainSeconds * (1 - below) - 0.1);
+    expect(world.lookSeconds).toBe(lookSeconds);
+    world.advance(drainSeconds * (below / 2) + 0.1);
+    expect(world.lookSeconds).toBeCloseTo(1.5 * lookSeconds, 1);
+  });
+
+  it('is no wait at all at the stations the glasses are on', () => {
+    const first = plan({ seed: 3 }).script.entries[0]!.station;
+    const p = plan({ seed: 3, perks: [{ id: 'glasses', stations: [first] }] });
+    const world = new World(OFFICE, { ...p, script: { entries: p.script.entries.slice(0, 1), chain: null, calls: [] } });
+    world.advance(1.6);
+    const [incident] = world.game.incidents;
+    expect(world.lookTime(first)).toBe(0);
+    expect(world.lookProgress(incident!)).toBe(1);
+    expect(world.lookTime(first === 'arama' ? 'odeme' : 'arama')).toBe(lookSeconds);
+    world.walkToStation(first);
+    while (!world.selected) world.advance(1 / 120);
+    // What is there to see takes no courage to answer
+    expect(world.act(incident!.answer)!.find((e) => e.type === 'resolve')).toMatchObject({ outcome: 'correct', blind: false });
+  });
+
+  it('is nothing to wait for where the station says nothing: chains and calls', () => {
+    const p = plan({ seed: 3, calls: [{ clockMinutes: 6, station: 'arama', answer: 'ignore', free: true, alarm: parseAlarm('Arama | Hat [sessiz kaldı].') }] });
+    const world = new World(OFFICE, { ...p, script: { ...p.script, entries: [] } });
+    const spawned: Incident[] = [];
+    while (world.game.elapsed < 95) for (const e of world.advance(0.05)) if (e.type === 'spawn') spawned.push(e.incident);
+    expect(spawned.map((i) => [i.chain, i.call !== null])).toEqual([[false, true], [true, false], [true, false], [true, false]]);
+    for (const i of spawned) expect(world.lookProgress(i)).toBe(1);
   });
 });
 
-describe('full shifts', () => {
-  const summary = (world: World) => {
-    const { game, position, energy, walked } = world;
-    const { status, elapsed, uptime, score, combo, resolved, misses, teamMisses } = game;
-    const open = game.incidents.map((i) => [i.id, i.station, i.alarm.text, i.remaining]);
-    return { position, energy, walked, status, elapsed, uptime, score, combo, resolved, misses, teamMisses, open };
+describe('the pact with the cat', () => {
+  const ringing = (perks: NightOptions['perks'], change: Partial<NightConfig> = {}): World => {
+    const p = plan({ seed: 3, tier: 9, bluff: 0.5, perks }, change);
+    const world = new World(OFFICE, {
+      ...p, script: { ...p.script, chain: null },
+      config: { ...p.config, hours: p.config.hours.map((h) => ({ ...h, incidentDuration: 1000 })) },
+    });
+    world.advance(40);
+    return world;
   };
-  const careful = { readSeconds: 0.8, errorRate: 0.05, coffeeBelow: 0.3 };
+  const cat = [{ id: 'cat-pact', stations: [] }] as const;
+  /** Walks there and gives the cat time to follow. */
+  const settleAt = (world: World, station: string): void => {
+    world.walkToStation(station);
+    arrive(world);
+    world.advance(world.config.catSeconds + 0.1);
+  };
 
-  it('plays out the same at any frame rate', () => {
-    const reference = summary(playBot(11, careful));
-    expect(reference.status).toBe('won');
-    expect(reference.uptime).toBeLessThan(100_000);
-    for (const dt of [1 / 144, 1 / 60, 1 / 24]) expect(summary(playBot(11, careful, { dt }))).toEqual(reference);
+  it('marks the nearest station that is bluffing, and nothing without the pact', () => {
+    expect(ringing([]).catMark).toBeNull();
+    const world = ringing(cat);
+    const bluffing = () => world.game.incidents.filter((i) => i.speech!.bluff);
+    expect(bluffing().length).toBeGreaterThan(1);
+    expect(bluffing().length).toBeLessThan(world.game.incidents.length);
+    for (const target of bluffing()) {
+      settleAt(world, target.station);
+      expect(world.catMark).toBe(target.station);
+    }
+    const last = world.catMark;
+    for (const i of bluffing()) world.game.act(i.id, i.answer);
+    world.advance(5);
+    // Nothing to show, and nowhere else to go
+    expect(world.catMark).toBeNull();
+    expect(world.catTarget).toBe(last);
   });
 
-  it('differs with the seed', () => {
-    // Looks at the world alone: the bot has random mistakes of its own, which would hide a fixed seed.
-    const incidents = (seed: number) => {
-      const world = new World(seed, 'backend', patient);
-      world.advance(80);
-      return world.game.incidents.map((i) => `${i.station} ${i.alarm.text}`);
+  it('takes its time to get to another station, so that its staying away proves nothing at once', () => {
+    const world = ringing(cat);
+    const [first, second] = world.game.incidents.filter((i) => i.speech!.bluff);
+    settleAt(world, first!.station);
+    world.walkToStation(second!.station);
+    while (world.catTarget !== second!.station) world.advance(1 / 120);
+    const { catSeconds } = world.config;
+    expect(catSeconds).toBeGreaterThan(CONFIG.bluff.lookSeconds);
+    world.advance(catSeconds - 0.05);
+    expect(world.catMark).toBeNull();
+    world.advance(0.1);
+    expect(world.catMark).toBe(second!.station);
+  });
+
+  it('can miss a bluff where the numbers say so, and says the same every time', () => {
+    const marks = (catRight: number) => {
+      const world = ringing(cat, { catRight });
+      return [...world.game.incidents].filter((i) => i.speech!.bluff).map((i) => {
+        settleAt(world, i.station);
+        return world.catMark === i.station;
+      });
     };
-    expect(incidents(11)).toHaveLength(6);
-    expect(incidents(11)).toEqual(incidents(11));
-    expect(incidents(12)).not.toEqual(incidents(11));
+    expect(marks(0)).not.toContain(true);
+    expect(marks(0.5)).toEqual(marks(0.5));
+  });
+});
+
+it('highlights clues by hour, and all night where the glasses look', () => {
+  const p = plan({ tier: 2, perks: [{ id: 'glasses', stations: ['arama'] }] });
+  const world = new World(OFFICE, p);
+  const seen: { hour: number; station: string; visible: boolean }[] = [];
+  while (world.game.status === 'playing') {
+    for (const e of world.advance(0.1)) {
+      if (e.type === 'spawn') seen.push({ hour: e.incident.hour, station: e.incident.station, visible: world.isClueVisible(e.incident) });
+    }
+    for (const i of [...world.game.incidents]) world.game.act(i.id, i.answer);
+  }
+  for (const s of seen) expect(s.visible).toBe(s.hour < 2 || s.station === 'arama');
+  expect(seen.some((s) => s.hour >= 2 && s.visible)).toBe(true);
+});
+
+describe('full nights', () => {
+  it('play out the same at any frame rate', () => {
+    const skill = { readSeconds: 0.8, errorRate: 0.05, gullible: 0.1, trust: 'never', restBelow: 0.3 } as const;
+    const end = (dt?: number) => {
+      const world = playNight(OFFICE, plan({ seed: 11, tier: 6 }), skill, dt);
+      return { ...summarizeNight(world), at: world.position, energy: world.energy };
+    };
+    const reference = end();
+    expect(reference.won).toBe(true);
+    for (const dt of [1 / 144, 1 / 60, 1 / 24]) expect(end(dt)).toEqual(reference);
   });
 
-  // Guards the targets in docs/game-design-faz-2.md against careless balance changes.
-  it('keeps the balance: the reference bot wins about half, the slow one falls between 04:00 and 06:00', () => {
-    const seeds = Array.from({ length: 150 }, (_, i) => i);
-    const wins = seeds.filter((s) => playBot(s, REFERENCE_BOT).game.status === 'won').length / seeds.length;
-    expect(wins).toBeGreaterThan(0.35);
-    expect(wins).toBeLessThan(0.7);
+  it('sums up what happened', () => {
+    const world = playNight(OFFICE, plan({ seed: 4, tier: 6 }), REFERENCE_BOT);
+    const run = summarizeNight(world);
+    const closed = Object.values(run.tally.solved).reduce((a, b) => a + b) + Object.values(run.tally.missed).reduce((a, b) => a + b);
+    expect(closed).toBe(world.game.results.length);
+    expect(Object.values(run.tally.missedAt).reduce((a, b) => a + b, 0)).toBe(Object.values(run.tally.missed).reduce((a, b) => a + b));
+    expect(run.hourlyScores).toHaveLength(6);
+    expect(run.hourlyScores.at(-1)).toBe(run.score);
+  });
+});
 
-    const ends = seeds.map((s) => playBot(s, SLOW_BOT).game.clockMinutes / 60);
-    expect(ends.filter((h) => h >= 4 && h < 6).length / ends.length).toBeGreaterThan(0.75);
-    expect(Math.min(...ends)).toBeGreaterThan(3);
+describe('the summary of a night', () => {
+  /** A world whose game has the given results, one second apart from `from` on. */
+  const withResults = (outcomes: readonly ('ok' | 'miss' | 'free-miss' | 'free-ok')[], { from = 21, left = 5 } = {}): World => {
+    const world = quiet();
+    const call: ScriptedCall = { clockMinutes: 60, station: 'arama', answer: 'ignore', free: true, alarm: parseAlarm('Arama | Hat [sessiz kaldı].') };
+    const results = outcomes.map((outcome, i): Result => {
+      const good = outcome.endsWith('ok');
+      const incident: Incident = {
+        id: i, station: 'arama', answer: 'ignore', alarm: call.alarm, speech: null, chain: false, hour: 1, duration: 10, remaining: left,
+        call: outcome.startsWith('free') ? call : null,
+      };
+      return { incident, outcome: good ? 'correct' : 'needless', action: good ? 'ignore' : 'scale', points: 0, fooled: false, blind: false, left, at: from + i };
+    });
+    world.advance(50);
+    expect(world.game).toBeInstanceOf(Game);
+    Object.defineProperty(world.game, 'results', { value: results });
+    return world;
+  };
+  const five = ['ok', 'ok', 'ok', 'ok', 'ok'] as const;
+
+  it('needs five incidents for a clean hour, all of them right, and the hour over', () => {
+    const clean = (...args: Parameters<typeof withResults>) => summarizeNight(withResults(...args)).cleanHour;
+    expect(clean(five)).toBe(true);
+    expect(clean(five.slice(1))).toBe(false);
+    expect(clean([...five, 'miss'])).toBe(false);
+    // The third hour has only just begun
+    expect(clean(five, { from: 41 })).toBe(false);
+  });
+
+  it('does not hold a free call against a streak or a clean hour', () => {
+    const run = summarizeNight(withResults(['ok', 'ok', 'ok', 'free-miss', 'ok', 'ok']));
+    expect(run).toMatchObject({ bestStreak: 5, cleanHour: true });
+    expect(summarizeNight(withResults(['ok', 'ok', 'ok', 'miss', 'ok', 'ok']))).toMatchObject({ bestStreak: 3, cleanHour: false });
+    expect(summarizeNight(withResults(['ok', 'free-ok', 'ok'])).bestStreak).toBe(3);
+  });
+
+  it('counts what was saved in the last moment, and what was quick', () => {
+    const tally = (left: number) => tallyOf(withResults(five, { left }).game.results);
+    expect([2, 2.1, 6.9, 7].map((left) => tally(left).lastMoment)).toEqual([5, 0, 0, 0]);
+    expect([2, 2.1, 6.9, 7].map((left) => tally(left).quick)).toEqual([0, 0, 0, 5]);
+    expect(tallyOf(withResults(['miss'], { left: 1 }).game.results).lastMoment).toBe(0);
   });
 });

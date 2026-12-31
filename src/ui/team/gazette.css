@@ -1,0 +1,372 @@
+/*
+ * "Nöbet Postası" (gazette-view.ts): a front page on yellowed paper in one of the kit's windows,
+ * with the buttons on a bar below it. The saved picture is drawn on its own, in
+ * ../team-art/gazette.ts, and does not depend on anything here.
+ */
+.gazette-window[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.gazette-window {
+  width: min(900px, calc(100vw - 24px));
+  height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.gazette {
+  --ink: #221c14;
+  --soft: #564a38;
+  --hair: #a89871;
+  --paper: #f3e8c9;
+  container-type: inline-size;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: clamp(12px, 2.4vw, 26px) clamp(14px, 3.4vw, 36px) 24px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem/1.4 Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', serif;
+}
+
+.gazette:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: -3px;
+}
+
+.gazette__top {
+  border-top: 2px solid;
+  border-bottom: 2px solid;
+  text-align: center;
+}
+
+.gazette__name {
+  padding: 0.06em 0 0.1em;
+  border-bottom: 5px solid;
+  font: 700 clamp(2.5rem, 13.2cqi, 6.6rem) / 1.1 Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', serif;
+  letter-spacing: -0.02em;
+}
+
+.gazette__line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1em;
+  margin-top: 2px;
+  padding: 6px 0;
+  border-top: 1px solid;
+  font-size: 0.95rem;
+}
+
+.gazette__line b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gazette__line i {
+  color: var(--soft);
+}
+
+.gazette__lead {
+  padding: 16px 0;
+  text-align: center;
+}
+
+.gazette__lead h3 {
+  font-size: clamp(1.75rem, 8.4cqi, 3.6rem);
+  font-weight: 700;
+  line-height: 1.08;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.gazette__lead p {
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: clamp(1.05rem, 2.7cqi, 1.3rem);
+  font-style: italic;
+  text-wrap: balance;
+}
+
+.gazette__picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1080 / 536;
+  border: 2px solid;
+}
+
+.gazette__stories {
+  display: grid;
+  margin-top: 18px;
+}
+
+.gazette__stories section {
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.gazette__stories h3 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.14;
+  overflow-wrap: break-word;
+}
+
+.gazette__stories p {
+  margin-top: 6px;
+  color: var(--soft);
+}
+
+.gazette__awards {
+  margin-top: 18px;
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.gazette__awards h3 {
+  color: #dccda4;
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.gazette__awards ul {
+  display: grid;
+  gap: 4px 20px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gazette__awards li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.6em;
+}
+
+.gazette__awards span {
+  color: #dccda4;
+}
+
+.gazette__table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+  border-top: 2px solid;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gazette__table caption {
+  padding-bottom: 6px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.gazette__table :is(th, td) {
+  padding: 4px 6px;
+  text-align: right;
+}
+
+.gazette__table :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.gazette__table :is(th, td):last-child {
+  padding: 4px 0 4px 14px;
+  font-style: italic;
+  text-align: left;
+}
+
+.gazette__table thead th {
+  color: var(--soft);
+  font-size: 0.85rem;
+  font-style: italic;
+  font-weight: 400;
+  vertical-align: bottom;
+}
+
+.gazette__table tbody tr {
+  border-top: 1px solid var(--hair);
+}
+
+.gazette__table td:not(:last-child) {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+/* Another floor begins */
+.gazette__table tbody .is-first {
+  border-top-color: var(--ink);
+}
+
+.gazette__table .is-cat {
+  color: var(--soft);
+}
+
+.gazette__table .is-cat th {
+  font-weight: 400;
+}
+
+.gazette__small {
+  display: grid;
+  gap: 8px 32px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 2px solid;
+  color: var(--soft);
+  font-size: 0.95rem;
+  font-style: italic;
+}
+
+.gazette__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+  padding: 12px 14px 16px;
+  border-top: 2px solid var(--edge);
+}
+
+.gazette__bar .gbtn {
+  flex: 1 1 0;
+  padding-inline: 0;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.gazette__bar .gazette__close {
+  flex: 0 0 46px;
+  font-size: 1.4rem;
+}
+
+.gazette__bar .sheet__status {
+  order: 1;
+  flex: 1 1 100%;
+}
+
+.gazette__bar .sheet__status:empty {
+  display: none;
+}
+
+.gazette__text {
+  order: 2;
+  flex: 1 1 100%;
+  width: 100%;
+  padding: 8px 10px;
+  border: 2px solid var(--edge);
+  border-radius: 10px;
+  background: #0e1522;
+  color: var(--text);
+  font: 400 0.9rem/1.4 var(--mono, monospace);
+  white-space: pre;
+}
+
+.gazette__text[hidden] {
+  display: none;
+}
+
+/* The smallest phones: narrower letters, or the way out would have a row of its own. */
+@media (max-width: 359px) {
+  .gazette__bar {
+    gap: 10px 6px;
+    padding-inline: 10px;
+  }
+  .gazette__bar .gbtn {
+    font-size: 0.8rem;
+    letter-spacing: -0.02em;
+  }
+  .gazette__bar .gazette__close {
+    flex-basis: 44px;
+    font-size: 1.4rem;
+  }
+}
+
+/* The window is wide enough for the buttons to be as wide as they like. */
+@media (min-width: 600px) {
+  .gazette__bar .gbtn:not(.gazette__close) {
+    flex-grow: 0;
+    flex-basis: auto;
+    padding-inline: 1.2em;
+    font-size: 0.95rem;
+  }
+  .gazette__bar .gazette__close {
+    order: 1;
+    margin-left: auto;
+  }
+  .gazette__bar .sheet__status {
+    order: 0;
+    flex: 1 1 0;
+  }
+}
+
+@container (min-width: 600px) {
+  .gazette__stories {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .gazette__stories section {
+    padding: 0 16px;
+    border-bottom: 0;
+    border-left: 1px solid var(--hair);
+  }
+  .gazette__stories section:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .gazette__stories section:last-child {
+    padding-right: 0;
+  }
+  .gazette__stories section:only-child {
+    text-align: center;
+  }
+  .gazette__awards {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+  }
+  .gazette__awards ul {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin: 0;
+  }
+  .gazette__awards li {
+    display: grid;
+  }
+  .gazette__small {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+/* No room for the names of the columns side by side: they stand on end. */
+@container (max-width: 599px) {
+  .gazette__stories section:first-child {
+    border-top: 1px solid var(--hair);
+  }
+  .gazette__line {
+    justify-content: center;
+  }
+  .gazette__table {
+    font-size: 0.9rem;
+  }
+  .gazette__table :is(th, td) {
+    padding-inline: 3px;
+  }
+  .gazette__table :is(th, td):last-child {
+    width: 30%;
+    padding-left: 10px;
+    font-size: 0.85rem;
+    line-height: 1.2;
+  }
+  .gazette__table thead th:not(:first-child, :last-child) span {
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+  }
+}

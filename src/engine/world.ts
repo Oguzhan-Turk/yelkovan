@@ -1,20 +1,26 @@
-import { CONFIG, type GameConfig } from './config';
 import { Game } from './game';
-import { COFFEE, START, STATIONS, clampToFloor, distance } from './office';
-import type { Action, GameEvent, Incident, Point, Team } from './types';
+import type { NightConfig, NightPlan } from './night';
+import { createRng, deriveSeed } from './rng';
+import { clampToBox, distance, stationOf, type Setting } from './setting';
+import type { Action, GameEvent, Incident, Point } from './types';
 
 /**
- * The world runs in fixed steps, so a shift plays out the same at any frame rate:
+ * The world runs in fixed steps, so a night plays out the same at any frame rate:
  * walking and energy feed into each other and would drift with a variable step.
  */
 const STEP = 1 / 120;
 
-export type WorldEvent = GameEvent | { readonly type: 'coffee' };
+export type WorldEvent = GameEvent | { readonly type: 'rest' }
+  /** Came to rest while that does not work; once per visit. */
+  | { readonly type: 'restDenied' };
 
 const STILL: Point = { x: 0, y: 0 };
 
+/** The cat's own dice: nothing else of a night may move with them. */
+const CAT_SALT = 0x0ca7;
+
 /**
- * The office: the character, energy and coffee, and the rule that you have to stand
+ * The place at night: the character, energy and rest, and the rule that you have to stand
  * at a station to act on its incident. Pure and deterministic like `Game`.
  */
 export class World {
@@ -22,23 +28,38 @@ export class World {
   private time = 0;
   private steps = 0;
 
-  private _position: Point = START;
-  private previous: Point = START;
+  readonly config: NightConfig;
+  private _position: Point;
+  private previous: Point;
   private _facing: Point = { x: 0, y: 1 };
   private _moving = false;
   private _walked = 0;
   private _energy = 1;
-  private _brewed = 0;
-  private _coffees = 0;
+  private resting = 0;
+  private _rests = 0;
+  private turnedAway = false;
   private direction: Point = STILL;
   private _target: Point | null = null;
+  /** The alarm in front of the watchkeeper, for how long it has been, and all whose facts have come to light. */
+  private watched: number | null = null;
+  private looked = 0;
+  private readonly seen = new Set<number>();
+  /** With the cat's pact: where it sits, and otherwise where it is heading and for how long already. */
+  private catSeat: string | null = null;
+  private catAim: string | null = null;
+  private catWalked = 0;
+  /** Asked for in every step. */
+  private readonly fronts: ReadonlyMap<string, Point>;
 
   constructor(
-    readonly seed: number,
-    readonly role: Team,
-    readonly config: GameConfig = CONFIG,
+    readonly setting: Setting,
+    readonly plan: NightPlan,
   ) {
-    this.game = new Game(seed, STATIONS, config);
+    this.config = plan.config;
+    this.fronts = new Map(setting.room.stations.map(({ id, front }) => [id, front]));
+    this.game = new Game(plan);
+    this._position = setting.room.start;
+    this.previous = setting.room.start;
   }
 
   /** Where the character's feet are. */
@@ -66,13 +87,18 @@ export class World {
   get energy(): number {
     return this._energy;
   }
-  /** Progress of the coffee being made, 0..1. */
-  get coffeeProgress(): number {
-    return this._brewed / this.config.energy.coffeeSeconds;
+  /** Progress of the current rest, 0..1. */
+  get restProgress(): number {
+    const { restSeconds } = this.config.energy;
+    return restSeconds > 0 ? this.resting / restSeconds : 0;
   }
-  /** Coffees had tonight. */
-  get coffees(): number {
-    return this._coffees;
+  /** Finished rests tonight. */
+  get rests(): number {
+    return this._rests;
+  }
+  /** Whether resting works at this hour. */
+  get canRest(): boolean {
+    return this.game.hour >= this.config.energy.brokenUntil;
   }
   /** Where the character is walking to on its own, if anywhere. */
   get target(): Point | null {
@@ -88,8 +114,7 @@ export class World {
     let best: Incident | null = null;
     let bestDistance = this.config.walk.reach;
     for (const incident of this.game.incidents) {
-      const station = STATIONS.find((s) => s.id === incident.station)!;
-      const d = distance(this._position, station.front);
+      const d = distance(this._position, this.fronts.get(incident.station)!);
       if (d <= bestDistance) {
         best = incident;
         bestDistance = d;
@@ -98,9 +123,79 @@ export class World {
     return best;
   }
 
-  /** Your own team's clues always stand out; in the learning hours everyone's do. */
-  isClueVisible(incident: Incident): boolean {
-    return incident.team === this.role || incident.hour < this.config.learningHours;
+  /**
+   * With the cat's pact: the station the cat is heading for or sits at. It goes to a ringing alarm
+   * whose words are a bluff, the nearest of them to the watchkeeper, and stays where it is while
+   * there is none. null before it has ever had a reason to move.
+   */
+  get catTarget(): string | null {
+    return this.catAim ?? this.catSeat;
+  }
+
+  /** The station the cat is showing: it sits there, and what rings there is bluffing. */
+  get catMark(): string | null {
+    return this.catSeat !== null && this.game.incidents.some((i) => i.station === this.catSeat && this.catSmells(i)) ? this.catSeat : null;
+  }
+
+  private catSmells({ id, speech }: Incident): boolean {
+    return speech !== null && speech.bluff && createRng(deriveSeed(this.plan.seed, CAT_SALT, this.plan.night, id))() < this.config.catRight;
+  }
+
+  private prowl(): void {
+    if (!this.config.guide) return;
+    let aim: string | null = null;
+    let nearest = Infinity;
+    for (const incident of this.game.incidents) {
+      if (!this.catSmells(incident)) continue;
+      const d = distance(this._position, this.fronts.get(incident.station)!);
+      if (d < nearest) {
+        aim = incident.station;
+        nearest = d;
+      }
+    }
+    // Nothing to go to, or back to where it sits: it stays
+    if (aim === null) aim = this.catAim;
+    if (aim === null || aim === this.catSeat) {
+      this.catAim = null;
+      return;
+    }
+    if (aim !== this.catAim) this.catWalked = 0;
+    this.catAim = aim;
+    this.catSeat = null;
+    this.catWalked += STEP;
+    if (this.catWalked >= this.config.catSeconds - 1e-9) {
+      this.catSeat = aim;
+      this.catAim = null;
+    }
+  }
+
+  /** Seconds in front of an alarm until there is a fact to see, as tired as the watchkeeper is now. */
+  get lookSeconds(): number {
+    const { below, factor } = this.config.energy.tiredLook;
+    const tiredness = Math.max(0, 1 - this._energy / below);
+    return this.config.bluff.lookSeconds * (1 + (factor - 1) * tiredness);
+  }
+
+  /** Seconds of looking that an alarm at this station asks for: none where the fact is there at once. */
+  lookTime(station: string): number {
+    return this.config.factAtOnce.includes(station) ? 0 : this.lookSeconds;
+  }
+
+  /**
+   * How far the watchkeeper has got with looking at an alarm, 0..1; at 1 there is the fact to see
+   * and not only what the station says. Counts from the moment the alarm is the one in front, in
+   * the time of the night: a break adds nothing, a night that goes on without us does. What has
+   * been seen once stays seen; turning away before that starts it over.
+   */
+  lookProgress({ id, station, speech }: Incident): number {
+    if (speech === null || this.seen.has(id) || this.lookTime(station) === 0) return 1;
+    return this.watched === id ? Math.min(1, this.looked / this.lookSeconds) : 0;
+  }
+
+  /** Whether the clue is highlighted: early on everywhere, later only at stations a perk covers. */
+  isClueVisible({ hour, station }: Incident): boolean {
+    const { hours, stations } = this.config.highlight;
+    return hour < hours || stations.includes(station);
   }
 
   /** Walks along a direction until told otherwise. Any length; (0, 0) stops. */
@@ -117,22 +212,21 @@ export class World {
   /** Walks in a straight line to the closest reachable point. Steering wins: ignored while it lasts. */
   walkTo(point: Point): void {
     if (this.direction !== STILL) return;
-    this._target = clampToFloor(point);
+    this._target = clampToBox(point, this.setting.room.floor);
   }
 
   walkToStation(id: string): void {
-    const station = STATIONS.find((s) => s.id === id);
-    if (station) this.walkTo(station.front);
+    this.walkTo(stationOf(this.setting, id).front);
   }
 
-  walkToCoffee(): void {
-    this.walkTo(COFFEE.front);
+  walkToRest(): void {
+    this.walkTo(this.setting.room.rest.front);
   }
 
   /** Acts on the selected incident. Out of reach returns null: nothing happens, nothing is paid. */
   act(action: Action): GameEvent[] | null {
     const incident = this.selected;
-    return incident ? this.game.act(incident.id, action) : null;
+    return incident ? this.game.act(incident.id, action, this.lookProgress(incident) < 1) : null;
   }
 
   advance(dtSeconds: number): WorldEvent[] {
@@ -145,8 +239,17 @@ export class World {
       this.move();
       this.updateEnergy(events);
       events.push(...this.game.tick(STEP));
+      this.look();
+      this.prowl();
     }
     return events;
+  }
+
+  private look(): void {
+    const id = this.selected?.id ?? null;
+    this.looked = id === this.watched ? this.looked + STEP : 0;
+    this.watched = id;
+    if (id !== null && this.looked >= this.lookSeconds - 1e-9) this.seen.add(id);
   }
 
   private move(): void {
@@ -157,7 +260,7 @@ export class World {
 
     if (this.direction !== STILL) {
       heading = this.direction;
-      to = clampToFloor({ x: from.x + heading.x * reach, y: from.y + heading.y * reach });
+      to = clampToBox({ x: from.x + heading.x * reach, y: from.y + heading.y * reach }, this.setting.room.floor);
     } else if (this._target) {
       const left = distance(from, this._target);
       if (left <= reach) {
@@ -178,19 +281,21 @@ export class World {
   }
 
   private updateEnergy(events: WorldEvent[]): void {
-    const { drainSeconds, coffeeSeconds, coffeeReach, refillBelow } = this.config.energy;
+    const { drainSeconds, restSeconds, restReach, refillBelow } = this.config.energy;
     this._energy = Math.max(0, this._energy - STEP / drainSeconds);
-    const atMachine = !this._moving && distance(this._position, COFFEE.front) <= coffeeReach;
-    if (!atMachine || (this._brewed === 0 && this._energy >= refillBelow)) {
-      this._brewed = 0;
+    const there = !this._moving && distance(this._position, this.setting.room.rest.front) <= restReach;
+    if (there && !this.canRest && !this.turnedAway) events.push({ type: 'restDenied' });
+    this.turnedAway = there && !this.canRest;
+    if (!there || !this.canRest || (this.resting === 0 && this._energy >= refillBelow)) {
+      this.resting = 0;
       return;
     }
-    this._brewed += STEP;
-    if (this._brewed >= coffeeSeconds - 1e-9) {
-      this._brewed = 0;
+    this.resting += STEP;
+    if (this.resting >= restSeconds - 1e-9) {
+      this.resting = 0;
       this._energy = 1;
-      this._coffees += 1;
-      events.push({ type: 'coffee' });
+      this._rests += 1;
+      events.push({ type: 'rest' });
     }
   }
 }
